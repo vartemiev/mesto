@@ -19,10 +19,12 @@ import { dateKey, dayBounds, nextSlot } from '../lib/date.ts';
 
 export function App() {
   const [view, setView] = useState<View>('schedule');
-  const [day, setDay] = useState(dateKey());
+  const [day, setDay] = useState(() => dateKey());
   const [filter, setFilter] = useState<ResourceFilter>('all');
   const [query, setQuery] = useState('');
-  const [bookingForm, setBookingForm] = useState<{ resourceId?: number; start: number } | null>(null);
+  const [bookingForm, setBookingForm] = useState<{ resourceId?: number; start: number } | null>(
+    null,
+  );
   const [resourceForm, setResourceForm] = useState(false);
   const [selected, setSelected] = useState<Booking | null>(null);
   const { resources, bookings, loading, error, refresh } = useWorkspaceData(day);
@@ -73,7 +75,13 @@ export function App() {
             onAction={() => (view === 'schedule' ? openBooking() : setResourceForm(true))}
           />
           {view === 'schedule' && (
-            <ScheduleStats day={day} now={now} resources={resources} bookings={bookings} loading={loading} />
+            <ScheduleStats
+              day={day}
+              now={now}
+              resources={resources}
+              bookings={bookings}
+              loading={loading}
+            />
           )}
           <WorkspacePanel
             view={view}
@@ -130,6 +138,7 @@ export function App() {
       {selected && (
         <BookingDetails
           booking={selected}
+          now={now}
           resource={resources.find((item) => item.id === selected.resourceId)}
           onClose={() => setSelected(null)}
           onCancelled={() => {

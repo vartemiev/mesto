@@ -18,11 +18,15 @@ export function createBookingService(
         end <= start ||
         end - start > 32 * 86400000
       ) {
-        throw new AppError('validation', 'Укажите from и to в миллисекундах Unix: интервал до 32 дней.');
+        throw new AppError(
+          'validation',
+          'Укажите from и to в миллисекундах Unix: интервал до 32 дней.',
+        );
       }
-      const id = resourceId === undefined
-        ? null
-        : positiveId(typeof resourceId === 'string' ? Number(resourceId) : NaN);
+      const id =
+        resourceId === undefined
+          ? null
+          : positiveId(typeof resourceId === 'string' ? Number(resourceId) : NaN);
       return bookings.list({ from: start, to: end, resourceId: id });
     },
     create(input: unknown, now = Date.now()) {
@@ -39,7 +43,10 @@ export function createBookingService(
         !Number.isFinite(new Date(start).getTime()) ||
         !Number.isFinite(new Date(end).getTime())
       ) {
-        throw new AppError('validation', 'Передайте корректные начало и конец в миллисекундах Unix.');
+        throw new AppError(
+          'validation',
+          'Передайте корректные начало и конец в миллисекундах Unix.',
+        );
       }
       if (start % SLOT !== 0 || end % SLOT !== 0) {
         throw new AppError('validation', 'Выберите время с шагом 15 минут.');
@@ -53,7 +60,10 @@ export function createBookingService(
         return bookings.create({ resourceId, title, organizer, start, end, createdAt: now });
       } catch (error) {
         if (error instanceof RepositoryConflictError) {
-          throw new AppError('conflict', 'Это время уже занято. Выберите другой интервал или ресурс.');
+          throw new AppError(
+            'conflict',
+            'Это время уже занято. Выберите другой интервал или ресурс.',
+          );
         }
         throw error;
       }
@@ -61,7 +71,8 @@ export function createBookingService(
     cancel(id: unknown, now = Date.now()) {
       const booking = bookings.findById(positiveId(id));
       if (!booking) throw new AppError('notFound', 'Бронирование не найдено.');
-      if (booking.end <= now) throw new AppError('validation', 'Завершённую встречу нельзя отменить.');
+      if (booking.end <= now)
+        throw new AppError('validation', 'Завершённую встречу нельзя отменить.');
       bookings.delete(booking.id);
     },
   };

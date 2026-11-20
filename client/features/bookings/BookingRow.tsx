@@ -13,7 +13,8 @@ export function BookingRow({
   now: number;
   onSelect: (booking: Booking) => void;
 }) {
-  const status = booking.end <= now ? 'Завершено' : booking.start <= now ? 'Сейчас' : 'Запланировано';
+  const status =
+    booking.end <= now ? 'Завершено' : booking.start <= now ? 'Сейчас' : 'Запланировано';
   return (
     <button className="booking-row" onClick={() => onSelect(booking)}>
       <div className="booking-time">

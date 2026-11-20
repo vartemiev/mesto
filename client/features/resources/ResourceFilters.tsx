@@ -41,7 +41,11 @@ export function ResourceFilters({
           onChange={(event) => onQueryChange(event.target.value)}
         />
         {query && (
-          <button className="clear-search" onClick={() => onQueryChange('')} aria-label="Очистить поиск">
+          <button
+            className="clear-search"
+            onClick={() => onQueryChange('')}
+            aria-label="Очистить поиск"
+          >
             <Icon name="close" size={14} />
           </button>
         )}

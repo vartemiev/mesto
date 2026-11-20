@@ -14,7 +14,7 @@ export function ResourceForm({
   const [kind, setKind] = useState<ResourceKind>('room');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setBusy(true);
@@ -45,7 +45,7 @@ export function ResourceForm({
       onClose={onClose}
       busy={busy}
     >
-      <form className="form" onSubmit={submit}>
+      <form className="form" onSubmit={(event) => void handleSubmit(event)}>
         <fieldset disabled={busy}>
           <label>
             Тип

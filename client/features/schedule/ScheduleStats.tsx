@@ -23,8 +23,10 @@ export function ScheduleStats({
   );
   const [from, to] = dayBounds(day);
   const bookedHours =
-    bookings.reduce((sum, booking) => sum + Math.min(to, booking.end) - Math.max(from, booking.start), 0) /
-    3600000;
+    bookings.reduce(
+      (sum, booking) => sum + Math.min(to, booking.end) - Math.max(from, booking.start),
+      0,
+    ) / 3600000;
   return (
     <section className="stats" aria-label="Статистика за выбранный день">
       <div className="stat-card">

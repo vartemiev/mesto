@@ -43,7 +43,10 @@ export function nextSlot(): number {
 
 export function duration(start: number, end: number): string {
   const minutes = Math.round((end - start) / 60000);
-  return [minutes >= 60 ? `${Math.floor(minutes / 60)} ч` : '', minutes % 60 ? `${minutes % 60} мин` : '']
+  return [
+    minutes >= 60 ? `${Math.floor(minutes / 60)} ч` : '',
+    minutes % 60 ? `${minutes % 60} мин` : '',
+  ]
     .filter(Boolean)
     .join(' ');
 }

@@ -27,27 +27,35 @@ export function BookingForm({
       return '';
     }
   });
-  const [start, setStart] = useState(inputTime(initial.start));
-  const [end, setEnd] = useState(inputTime(initial.start + 3600000));
+  const [start, setStart] = useState(() => inputTime(initial.start));
+  const [end, setEnd] = useState(() => inputTime(initial.start + 3600000));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const startMs = new Date(start).getTime();
   const endMs = new Date(end).getTime();
   const resource = resources.find((item) => item.id === resourceId);
 
-  async function submit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError('');
-    if (startMs < Date.now()) return setError('Выберите время в будущем.');
+    // eslint-disable-next-line react-hooks/purity -- Время читается при отправке формы, а не при рендере.
+    if (startMs < Date.now()) {
+      setError('Выберите время в будущем.');
+      return;
+    }
     if (
       !Number.isFinite(startMs) ||
       !Number.isFinite(endMs) ||
       endMs <= startMs ||
       endMs - startMs > MAX_DURATION
     ) {
-      return setError('Длительность бронирования — от 15 минут до 12 часов.');
+      setError('Длительность бронирования — от 15 минут до 12 часов.');
+      return;
     }
-    if (startMs % SLOT || endMs % SLOT) return setError('Выберите время с шагом 15 минут.');
+    if (startMs % SLOT || endMs % SLOT) {
+      setError('Выберите время с шагом 15 минут.');
+      return;
+    }
     setBusy(true);
     try {
       const booking = await api<Booking>('/bookings', {
@@ -74,7 +82,7 @@ export function BookingForm({
       onClose={onClose}
       busy={busy}
     >
-      <form onSubmit={submit} className="form">
+      <form onSubmit={(event) => void handleSubmit(event)} className="form">
         <fieldset disabled={busy}>
           <label>
             Ресурс
@@ -131,7 +139,9 @@ export function BookingForm({
                   const next = new Date(value).getTime();
                   if (Number.isFinite(next))
                     setEnd(
-                      inputTime(next + Math.max(SLOT, Math.min(endMs - startMs || 3600000, MAX_DURATION))),
+                      inputTime(
+                        next + Math.max(SLOT, Math.min(endMs - startMs || 3600000, MAX_DURATION)),
+                      ),
                     );
                   setStart(value);
                 }}
@@ -174,4 +184,3 @@ export function BookingForm({
     </Modal>
   );
 }
-

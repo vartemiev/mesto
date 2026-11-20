@@ -4,10 +4,14 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.error || `Ошибка запроса: ${response.status}`);
+    const body: unknown = await response.json().catch(() => null);
+    const message =
+      body !== null && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
+        ? body.error
+        : '';
+    throw new Error(message || `Ошибка запроса: ${response.status}`);
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  return response.status === 204 ? (undefined as T) : (response.json() as Promise<T>);
 }
 
 export function errorMessage(error: unknown): string {

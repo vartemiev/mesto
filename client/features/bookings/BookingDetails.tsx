@@ -7,11 +7,13 @@ import { Modal } from '../../components/ui/Modal.tsx';
 
 export function BookingDetails({
   booking,
+  now,
   resource,
   onClose,
   onCancelled,
 }: {
   booking: Booking;
+  now: number;
   resource?: Resource;
   onClose: () => void;
   onCancelled: () => void;
@@ -30,7 +32,7 @@ export function BookingDetails({
       setBusy(false);
     }
   }
-  const finished = booking.end <= Date.now();
+  const finished = booking.end <= now;
   return (
     <Modal title={booking.title} subtitle={resource?.name} onClose={onClose} busy={busy}>
       <dl className="booking-details">
@@ -57,7 +59,8 @@ export function BookingDetails({
             {dateKey(booking.start) !== dateKey(booking.end) &&
               `, до ${new Date(booking.end).toLocaleDateString('ru-RU')}`}
             <small>
-              {duration(booking.start, booking.end)} · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+              {duration(booking.start, booking.end)} ·{' '}
+              {Intl.DateTimeFormat().resolvedOptions().timeZone}
             </small>
           </dd>
         </div>
@@ -84,7 +87,9 @@ export function BookingDetails({
         </p>
       )}
       {confirm && (
-        <p className="cancel-note">Отменить бронирование? Это время сразу станет доступно другим.</p>
+        <p className="cancel-note">
+          Отменить бронирование? Это время сразу станет доступно другим.
+        </p>
       )}
       <div className="modal-footer">
         {!finished && (

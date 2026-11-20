@@ -4,32 +4,31 @@ import { api, errorMessage } from '../lib/api.ts';
 import { dayBounds } from '../lib/date.ts';
 
 export function useWorkspaceData(day: string) {
-  const [resources, setResources] = useState<Resource[]>([]);
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [data, setData] = useState<{
+    resources: Resource[];
+    bookings: Booking[];
+    day: string | null;
+    revision: number;
+    error: string;
+  }>({ resources: [], bookings: [], day: null, revision: -1, error: '' });
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
     const [from, to] = dayBounds(day);
-    setLoading(true);
-    setError('');
     Promise.all([
       api<Resource[]>('/resources', { signal: controller.signal }),
       api<Booking[]>(`/bookings?from=${from}&to=${to}`, { signal: controller.signal }),
     ])
       .then(([resources, bookings]) => {
         if (controller.signal.aborted) return;
-        setResources(resources);
-        setBookings(bookings);
+        setData({ resources, bookings, day, revision, error: '' });
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setError(errorMessage(error));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) {
+          setData((previous) => ({ ...previous, day, revision, error: errorMessage(error) }));
+        }
       });
     return () => controller.abort();
   }, [day, revision]);
@@ -42,5 +41,13 @@ export function useWorkspaceData(day: string) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refresh]);
 
-  return { resources, bookings, loading, error, refresh };
+  // A different request is loading until its result arrives; no effect-triggered reset is needed.
+  const loading = data.day !== day || data.revision !== revision;
+  return {
+    resources: data.resources,
+    bookings: data.bookings,
+    loading,
+    error: loading ? '' : data.error,
+    refresh,
+  };
 }

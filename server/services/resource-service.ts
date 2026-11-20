@@ -24,10 +24,19 @@ export function createResourceService(resources: ResourceRepository) {
         throw new AppError('validation', 'Вместимость должна быть целым числом от 1 до 100.');
       }
       if (data.kind === 'equipment' && data.capacity !== 1) {
-        throw new AppError('validation', 'Добавляйте каждую единицу оборудования отдельным ресурсом.');
+        throw new AppError(
+          'validation',
+          'Добавляйте каждую единицу оборудования отдельным ресурсом.',
+        );
       }
       try {
-        return resources.create({ name, kind: data.kind, capacity: data.capacity, location, description });
+        return resources.create({
+          name,
+          kind: data.kind,
+          capacity: data.capacity,
+          location,
+          description,
+        });
       } catch (error) {
         if (error instanceof RepositoryConflictError) {
           throw new AppError('conflict', 'Ресурс с таким названием уже существует.');

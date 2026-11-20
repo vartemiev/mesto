@@ -21,11 +21,7 @@ export function PageHeading({
             : 'Выберите пространство или добавьте новый ресурс команды.'}
         </p>
       </div>
-      <button
-        className="button primary"
-        onClick={onAction}
-        disabled={disabled}
-      >
+      <button className="button primary" onClick={onAction} disabled={disabled}>
         <Icon name="plus" size={18} />
         {view === 'schedule' ? 'Забронировать' : 'Добавить ресурс'}
       </button>

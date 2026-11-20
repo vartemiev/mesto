@@ -21,17 +21,20 @@ export function Timeline({
 }) {
   const [from, to] = dayBounds(day);
   const length = to - from;
-  const hours = Array.from({ length: Math.ceil(length / 3600000) }, (_, index) => from + index * 3600000);
+  const hours = Array.from(
+    { length: Math.ceil(length / 3600000) },
+    (_, index) => from + index * 3600000,
+  );
   const slots = Array.from({ length: length / SLOT }, (_, index) => from + index * SLOT);
-  const scroll = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const hasResources = resources.length > 0;
   useEffect(() => {
     const morning = new Date(`${day}T08:00`).getTime();
-    if (scroll.current) scroll.current.scrollLeft = ((morning - from) / 3600000) * 64;
+    if (scrollRef.current) scrollRef.current.scrollLeft = ((morning - from) / 3600000) * 64;
   }, [day, from, hasResources]);
 
   return (
-    <div className="timeline-scroll" ref={scroll} aria-label="Расписание ресурсов на день">
+    <div className="timeline-scroll" ref={scrollRef} aria-label="Расписание ресурсов на день">
       <div className="timeline-inner" style={{ width: 190 + hours.length * 64 }}>
         <div className="timeline-row timeline-head">
           <div className="resource-cell">
@@ -39,7 +42,11 @@ export function Timeline({
           </div>
           <div className="timeline-lane">
             {hours.map((hour) => (
-              <span key={hour} className="hour-label" style={{ left: `${((hour - from) / length) * 100}%` }}>
+              <span
+                key={hour}
+                className="hour-label"
+                style={{ left: `${((hour - from) / length) * 100}%` }}
+              >
                 {time(hour)}
               </span>
             ))}
@@ -60,7 +67,9 @@ export function Timeline({
                 >
                   {resource.name}
                 </button>
-                <small>{resource.kind === 'room' ? `${resource.capacity} мест` : 'Оборудование'}</small>
+                <small>
+                  {resource.kind === 'room' ? `${resource.capacity} мест` : 'Оборудование'}
+                </small>
               </div>
             </div>
             <div className="timeline-lane">

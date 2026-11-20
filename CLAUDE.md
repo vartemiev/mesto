@@ -12,7 +12,12 @@ Requires Node.js 24+ (TypeScript is run directly by Node's type stripping — th
 
 ```sh
 npm run dev      # Express + Vite in middleware mode; client hot-reloads, restart after editing server/
-npm run check    # tsc --noEmit (the only static check; no linter/formatter configured)
+npm run check    # tsc --noEmit
+npm run lint     # ESLint; warnings fail the check
+npm run lint:fix # ESLint autofixes
+npm run format   # Prettier writes formatting
+npm run format:check # Prettier checks without changing files
+npm run validate # types + lint + formatting + tests
 npm test         # node --test server/tests/*.test.ts
 npm run build    # check + vite build → dist/
 npm start        # serve dist/ (node server/index.ts --production)
@@ -23,9 +28,21 @@ node --test --test-name-pattern="HTTP API" server/tests/booking.test.ts
 
 Env: `PORT` (default 3000), `MESTO_DB` (default `data/mesto.sqlite`, relative to repo root or absolute). `data/` and `dist/` are gitignored.
 
+## Code quality and formatting
+
+- TSLint is deprecated; this project uses ESLint 10 with a flat `eslint.config.mjs` configuration.
+- All TypeScript uses `typescript-eslint`'s `recommendedTypeChecked` rules and requires type-only imports. Keep external JSON and Express errors typed as `unknown` until narrowed; handle or explicitly discard promises.
+- Client files use `@eslint-react/eslint-plugin`'s `recommended-type-checked` preset, the official React Hooks recommended preset and Vite Fast Refresh rules. Browser globals are scoped to `client/`.
+- Server files and Node tooling use `eslint-plugin-n`'s `flat/recommended-module` preset targeting Node.js 24+. Only the built-in experimental `sqlite` API is exempted from the experimental API check. Development imports are allowed in tests, configs and the entry point that mounts Vite; `process.exit` is allowed only in that entry point for shutdown.
+- Server lint rules reject interpolation and concatenation directly in `prepare`/`exec` calls. Keep SQL static and bind external values through `?` parameters. This is a targeted guard, not SQL syntax validation or a complete SQL injection analysis; SQLite integration tests remain required for database behavior.
+- `.prettierrc.json` sets 2-space indentation, single quotes, semicolons, trailing commas, 100-column wrapping and LF newlines. `.editorconfig` mirrors editor defaults. `eslint-config-prettier` stays last to prevent formatting rule conflicts.
+- Generated output, the database, dependencies and IDE metadata are excluded from formatting/linting. Prettier also skips the generated lockfile and environment files.
+- Run `npm run validate` before delivering changes and `npm run build` when changing client code. Use `npm run lint:fix` and `npm run format` to apply automatic fixes. Do not disable recommended rules globally to silence individual findings.
+
 ## TypeScript constraints
 
 Because Node executes `.ts` files without transpiling, `tsconfig.json` sets `erasableSyntaxOnly` and `verbatimModuleSyntax`:
+
 - No `enum`, `namespace`, or constructor parameter properties (see how `AppError` declares `code` as a field).
 - Relative imports must include the `.ts`/`.tsx` extension.
 - Type-only imports must use `import type`.
@@ -74,6 +91,6 @@ The client is a single-page app without a router. Each React component has its o
 - Start/end must be multiples of `SLOT`; duration 15 min–12 h; start in the future; finished bookings cannot be cancelled; equipment always has `capacity: 1`.
 - **Overlap prevention lives in the SQLite trigger `prevent_overlap`** in `server/database/schema.ts`. It raises `booking_overlap` inside INSERT; the SQLite adapter translates it to a repository conflict, the booking service produces an application conflict, and HTTP middleware returns 409. Keep this database guarantee: a read-then-insert check cannot protect concurrent requests and separate connections. Intervals are half-open (`[10:00, 11:00)` and `[11:00, 12:00)` may coexist).
 - Keep service validation, applicable SQL `CHECK` constraints and `client/features/bookings/BookingForm.tsx` validation consistent when changing rules. SQL currently checks resource kind/capacity, slot alignment and positive interval; service validation additionally checks duration, future start and cancellation rules.
-- `GET /api/bookings` requires `from`/`to` (ms, span ≤ 32 days) and returns bookings that *intersect* the interval, with an optional `resourceId` filter.
+- `GET /api/bookings` requires `from`/`to` (ms, span ≤ 32 days) and returns bookings that _intersect_ the interval, with an optional `resourceId` filter.
 
 There is no authentication: anyone can see and cancel any unfinished booking. The organizer name is only remembered in `localStorage` (`mesto-organizer`).

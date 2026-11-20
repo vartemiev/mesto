@@ -16,7 +16,13 @@ import { SLOT } from '../../shared/types.ts';
 
 const now = Date.UTC(2030, 0, 1);
 const start = now + 10 * 3600000;
-const input = { resourceId: 1, title: ' Планирование ', organizer: ' Анна ', start, end: start + 3600000 };
+const input = {
+  resourceId: 1,
+  title: ' Планирование ',
+  organizer: ' Анна ',
+  start,
+  end: start + 3600000,
+};
 let db: DatabaseSync;
 let services: Services;
 beforeEach(() => {
@@ -24,9 +30,10 @@ beforeEach(() => {
   services = createServices(db);
 });
 afterEach(() => db.close());
-const hasCode = (code: ErrorCode) => (error: unknown) => error instanceof AppError && error.code === code;
+const hasCode = (code: ErrorCode) => (error: unknown) =>
+  error instanceof AppError && error.code === code;
 
-test('создаёт бронирование, убирает пробелы и сохраняет его в БД', () => {
+void test('создаёт бронирование, убирает пробелы и сохраняет его в БД', () => {
   const booking = services.bookings.create(input, now);
   assert.equal(booking.title, 'Планирование');
   assert.equal(booking.organizer, 'Анна');
@@ -34,7 +41,7 @@ test('создаёт бронирование, убирает пробелы и 
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM bookings').get()?.count, 1);
 });
 
-test('отклоняет все виды пересечений, разрешает соседние интервалы и другой ресурс', () => {
+void test('отклоняет все виды пересечений, разрешает соседние интервалы и другой ресурс', () => {
   services.bookings.create(input, now);
   for (const [offset, length] of [
     [0, 4],
@@ -57,7 +64,7 @@ test('отклоняет все виды пересечений, разреша�
   services.bookings.create({ ...input, resourceId: 2 }, now);
 });
 
-test('проверяет время, длительность, обязательные поля и существование ресурса', () => {
+void test('проверяет время, длительность, обязательные поля и существование ресурса', () => {
   for (const patch of [
     { start: now - SLOT },
     { start: start + 1 },
@@ -69,12 +76,18 @@ test('проверяет время, длительность, обязател�
     { organizer: '' },
     { resourceId: 1.5 },
   ])
-    assert.throws(() => services.bookings.create({ ...input, ...patch }, now), hasCode('validation'));
-  assert.throws(() => services.bookings.create({ ...input, resourceId: 999 }, now), hasCode('notFound'));
+    assert.throws(
+      () => services.bookings.create({ ...input, ...patch }, now),
+      hasCode('validation'),
+    );
+  assert.throws(
+    () => services.bookings.create({ ...input, resourceId: 999 }, now),
+    hasCode('notFound'),
+  );
   assert.throws(() => services.bookings.create(null, now), hasCode('validation'));
 });
 
-test('отмена освобождает интервал, завершённые встречи сохраняются', () => {
+void test('отмена освобождает интервал, завершённые встречи сохраняются', () => {
   const booking = services.bookings.create(input, now);
   assert.throws(() => services.bookings.cancel(booking.id, input.end), hasCode('validation'));
   services.bookings.cancel(booking.id, now);
@@ -82,16 +95,25 @@ test('отмена освобождает интервал, завершённы
   assert.throws(() => services.bookings.cancel(999, now), hasCode('notFound'));
 });
 
-test('ресурсы валидируются, одинаковые названия отклоняются', () => {
+void test('ресурсы валидируются, одинаковые названия отклоняются', () => {
   const resource = { name: 'Новая', kind: 'room', capacity: 4, location: 'Первый этаж' };
   assert.equal(services.resources.create(resource).description, '');
   assert.throws(() => services.resources.create(resource), hasCode('conflict'));
-  assert.throws(() => services.resources.create({ ...resource, capacity: 0 }), hasCode('validation'));
-  assert.throws(() => services.resources.create({ ...resource, kind: 'equipment', capacity: 2 }), hasCode('validation'));
-  assert.throws(() => services.resources.create({ ...resource, kind: 'other' }), hasCode('validation'));
+  assert.throws(
+    () => services.resources.create({ ...resource, capacity: 0 }),
+    hasCode('validation'),
+  );
+  assert.throws(
+    () => services.resources.create({ ...resource, kind: 'equipment', capacity: 2 }),
+    hasCode('validation'),
+  );
+  assert.throws(
+    () => services.resources.create({ ...resource, kind: 'other' }),
+    hasCode('validation'),
+  );
 });
 
-test('ограничение пересечений работает между независимыми подключениями SQLite', () => {
+void test('ограничение пересечений работает между независимыми подключениями SQLite', () => {
   const dir = mkdtempSync(join(tmpdir(), 'mesto-'));
   const first = openDatabase(join(dir, 'test.sqlite'));
   const second = openDatabase(join(dir, 'test.sqlite'));
@@ -107,7 +129,7 @@ test('ограничение пересечений работает между 
   }
 });
 
-test('HTTP API: конкурирующие запросы, выборка через полночь, отмена и ошибки', async () => {
+void test('HTTP API: конкурирующие запросы, выборка через полночь, отмена и ошибки', async () => {
   const server = createApp(services).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
@@ -132,14 +154,14 @@ test('HTTP API: конкурирующие запросы, выборка чер
       responses.map((response) => response.status).sort(),
       [201, 409, 409, 409, 409, 409, 409, 409],
     );
-    const list = (await fetch(`${url}/bookings?from=${boundary}&to=${boundary + 86400000}`).then((response) =>
-      response.json(),
+    const list = (await fetch(`${url}/bookings?from=${boundary}&to=${boundary + 86400000}`).then(
+      (response) => response.json(),
     )) as Booking[];
     assert.equal(list.length, 1);
     assert.equal(list[0].start, boundary - SLOT);
-    const other = await fetch(`${url}/bookings?from=${boundary}&to=${boundary + 86400000}&resourceId=2`).then(
-      (response) => response.json(),
-    );
+    const other: unknown = await fetch(
+      `${url}/bookings?from=${boundary}&to=${boundary + 86400000}&resourceId=2`,
+    ).then((response) => response.json());
     assert.deepEqual(other, []);
     assert.equal((await fetch(`${url}/bookings/${list[0].id}`, { method: 'DELETE' })).status, 204);
     assert.equal((await fetch(`${url}/bookings/${list[0].id}`, { method: 'DELETE' })).status, 404);

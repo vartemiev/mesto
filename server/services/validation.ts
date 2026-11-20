@@ -10,7 +10,10 @@ export function object(input: unknown): Record<string, unknown> {
 export function text(value: unknown, label: string, max: number, optional = false): string {
   if (optional && value === undefined) return '';
   if (typeof value !== 'string' || (!optional && !value.trim()) || value.trim().length > max) {
-    throw new AppError('validation', `${label}: ${optional ? 'не более' : 'от 1 до'} ${max} символов.`);
+    throw new AppError(
+      'validation',
+      `${label}: ${optional ? 'не более' : 'от 1 до'} ${max} символов.`,
+    );
   }
   return value.trim();
 }
@@ -21,4 +24,3 @@ export function positiveId(value: unknown): number {
   }
   return value;
 }
-

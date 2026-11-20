@@ -1,11 +1,7 @@
 import { Icon } from '../ui/Icon.tsx';
 import type { View } from '../../app/types.ts';
 
-export function Topbar({
-  view,
-}: {
-  view: View;
-}) {
+export function Topbar({ view }: { view: View }) {
   return (
     <header className="topbar">
       <div className="breadcrumbs">
