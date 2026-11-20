@@ -1,0 +1,79 @@
+# AGENTS.md
+
+This file provides guidance to Codex (claude.ai/code) when working with code in this repository.
+
+## Project
+
+"Место" — a small room/equipment booking service: React 19 + TypeScript client, Express 5 API, SQLite via the built-in `node:sqlite` (`DatabaseSync`). One process, one port (default `3000`, bound to `127.0.0.1`). All UI text, API error messages and test names are in Russian; keep new user-facing strings in Russian.
+
+## Commands
+
+Requires Node.js 24+ (TypeScript is run directly by Node's type stripping — there is no compile step for the server).
+
+```sh
+npm run dev      # Express + Vite in middleware mode; client hot-reloads, restart after editing server/
+npm run check    # tsc --noEmit (the only static check; no linter/formatter configured)
+npm test         # node --test server/tests/*.test.ts
+npm run build    # check + vite build → dist/
+npm start        # serve dist/ (node server/index.ts --production)
+
+# single test by name (regex against the test title)
+node --test --test-name-pattern="HTTP API" server/tests/booking.test.ts
+```
+
+Env: `PORT` (default 3000), `MESTO_DB` (default `data/mesto.sqlite`, relative to repo root or absolute). `data/` and `dist/` are gitignored.
+
+## TypeScript constraints
+
+Because Node executes `.ts` files without transpiling, `tsconfig.json` sets `erasableSyntaxOnly` and `verbatimModuleSyntax`:
+- No `enum`, `namespace`, or constructor parameter properties (see how `AppError` declares `code` as a field).
+- Relative imports must include the `.ts`/`.tsx` extension.
+- Type-only imports must use `import type`.
+
+## Architecture
+
+### Server
+
+The dependency flow is **routes → controllers → services → repository contracts**.
+SQLite implementations are injected in `server/container.ts`; services never import Express, SQLite, or concrete repositories.
+
+- `server/index.ts` — process entry point: opens the database, composes dependencies, mounts Vite (dev) or `dist/` (production), starts the listener and handles shutdown.
+- `server/app.ts` — `createApp(services)` configures Express, JSON parsing, API routes and error middleware. It does not open a database or contain business logic.
+- `server/container.ts` — `createServices(db)` wires SQLite repositories to resource/booking services. Tests use the same composition as production, or inject repository implementations directly into service factories.
+- `server/routes/api.ts` — declares API endpoints and the unknown API route fallback.
+- `server/controllers/` — resource and booking HTTP adapters: read request parameters/body, call a service and set the response status/body. No SQL or business rules here.
+- `server/services/` — resource/booking validation and use cases. `createBookingService` provides `list`, `create`, `cancel`; `createResourceService` provides `list`, `create`. Mutation bodies are `unknown`; booking `create`/`cancel` accept an optional `now` for deterministic tests. Common input helpers live in `validation.ts`.
+- `server/services/repositories.ts` — narrow `ResourceRepository`/`BookingRepository` interfaces consumed by services. Implement these contracts to add another storage adapter.
+- `server/repositories/` — SQLite adapters: all resource/booking queries and mutations. Storage conflicts become `RepositoryConflictError`; services translate them to user-facing `AppError`s.
+- `server/database/connection.ts` — `openDatabase(path)` initializes SQLite; `schema.ts` contains idempotent STRICT tables, indexes, WAL, FKs and the overlap trigger; `seed.ts` inserts four initial resources when empty. Tests use `':memory:'`.
+- `server/errors.ts` — transport-independent application errors (`validation`, `notFound`, `conflict`) and storage conflict errors. `server/middleware/error-handler.ts` maps application errors to HTTP 400/404/409 and preserves the `{ "error": "..." }` API format.
+- `server/tests/` — service/database integration and HTTP regression tests, including independent SQLite connections and concurrent HTTP requests.
+
+### Client
+
+The client is a single-page app without a router. Each React component has its own file; related feature components share a directory.
+
+- `client/main.tsx` — React entry point and global stylesheet import.
+- `client/app/App.tsx` — composes the application and owns screen/date/filter/modal state and save/cancel workflows.
+- `client/app/WorkspacePanel.tsx` — composes date navigation, filters, loading/error/empty states and the schedule/catalog views.
+- `client/app/useWorkspaceData.ts` — fetches resources and bookings for the selected local day, cancels obsolete requests and refreshes after mutations or when the document becomes visible.
+- `client/app/types.ts` and `styles.css` — app view/filter types and global styles.
+- `client/components/layout/` — sidebar, top bar, page heading and footer.
+- `client/components/ui/` — reusable `Icon`, `Modal`, `Toast` primitives.
+- `client/features/bookings/` — `BookingForm`, `BookingDetails`, daily `BookingList` and `BookingRow`.
+- `client/features/resources/` — `ResourceForm`, `ResourceFilters`, `ResourceCatalog`, `ResourceCard`.
+- `client/features/schedule/` — `Timeline`, `DateControls`, `ScheduleStats`.
+- `client/hooks/` — clock updates (`useNow`) and transient notification state (`useToast`).
+- `client/lib/api.ts` — fetch wrapper and error extraction; surfaces the server's error message.
+- `client/lib/date.ts` — local day bounds, formatting and slot helpers. Local midnight boundaries preserve 23/25-hour DST days.
+- `shared/types.ts` — `Resource`/`Booking`, input types, `SLOT` (15 min) and `MAX_DURATION` (12 h), shared by client and server.
+
+### Booking invariants
+
+- Times are Unix milliseconds everywhere; the client renders in the browser's timezone.
+- Start/end must be multiples of `SLOT`; duration 15 min–12 h; start in the future; finished bookings cannot be cancelled; equipment always has `capacity: 1`.
+- **Overlap prevention lives in the SQLite trigger `prevent_overlap`** in `server/database/schema.ts`. It raises `booking_overlap` inside INSERT; the SQLite adapter translates it to a repository conflict, the booking service produces an application conflict, and HTTP middleware returns 409. Keep this database guarantee: a read-then-insert check cannot protect concurrent requests and separate connections. Intervals are half-open (`[10:00, 11:00)` and `[11:00, 12:00)` may coexist).
+- Keep service validation, applicable SQL `CHECK` constraints and `client/features/bookings/BookingForm.tsx` validation consistent when changing rules. SQL currently checks resource kind/capacity, slot alignment and positive interval; service validation additionally checks duration, future start and cancellation rules.
+- `GET /api/bookings` requires `from`/`to` (ms, span ≤ 32 days) and returns bookings that *intersect* the interval, with an optional `resourceId` filter.
+
+There is no authentication: anyone can see and cancel any unfinished booking. The organizer name is only remembered in `localStorage` (`mesto-organizer`).
