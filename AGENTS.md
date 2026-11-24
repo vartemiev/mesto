@@ -30,7 +30,7 @@ Env: `PORT` (default 3000), `MESTO_DB` (default `data/mesto.sqlite`, relative to
 
 ## Code quality and formatting
 
-- TSLint is deprecated; this project uses ESLint 10 with a flat `eslint.config.mjs` configuration.
+- Project uses ESLint 10 with a flat `eslint.config.mjs` configuration.
 - All TypeScript uses `typescript-eslint`'s `recommendedTypeChecked` rules and requires type-only imports. Keep external JSON and Express errors typed as `unknown` until narrowed; handle or explicitly discard promises.
 - Client files use `@eslint-react/eslint-plugin`'s `recommended-type-checked` preset, the official React Hooks recommended preset and Vite Fast Refresh rules. Browser globals are scoped to `client/`.
 - Server files and Node tooling use `eslint-plugin-n`'s `flat/recommended-module` preset targeting Node.js 24+. Only the built-in experimental `sqlite` API is exempted from the experimental API check. Development imports are allowed in tests, configs and the entry point that mounts Vite; `process.exit` is allowed only in that entry point for shutdown.
@@ -54,17 +54,17 @@ Because Node executes `.ts` files without transpiling, `tsconfig.json` sets `era
 The dependency flow is **routes → controllers → services → repository contracts**.
 SQLite implementations are injected in `server/container.ts`; services never import Express, SQLite, or concrete repositories.
 
-- `server/index.ts` — process entry point: opens the database, composes dependencies, mounts Vite (dev) or `dist/` (production), starts the listener and handles shutdown.
-- `server/app.ts` — `createApp(services)` configures Express, JSON parsing, API routes and error middleware. It does not open a database or contain business logic.
-- `server/container.ts` — `createServices(db)` wires SQLite repositories to resource/booking services. Tests use the same composition as production, or inject repository implementations directly into service factories.
+- `server/index.ts` — process entry point: opens the database, composes dependencies, mounts Vite (dev) or `dist/` with an `index.html` SPA fallback (production), starts the listener and handles shutdown.
+- `server/app.ts` — `createApp(services)` configures Express, JSON parsing (16 kB body limit), API routes and error middleware. It does not open a database or contain business logic.
+- `server/container.ts` — `createServices(db)` wires SQLite repositories to resource/booking services. Tests use the same composition as production (`openDatabase` + `createServices`). Service factories also accept any repository implementation, though no test does this yet.
 - `server/routes/api.ts` — declares API endpoints and the unknown API route fallback.
 - `server/controllers/` — resource and booking HTTP adapters: read request parameters/body, call a service and set the response status/body. No SQL or business rules here.
 - `server/services/` — resource/booking validation and use cases. `createBookingService` provides `list`, `create`, `cancel`; `createResourceService` provides `list`, `create`. Mutation bodies are `unknown`; booking `create`/`cancel` accept an optional `now` for deterministic tests. Common input helpers live in `validation.ts`.
 - `server/services/repositories.ts` — narrow `ResourceRepository`/`BookingRepository` interfaces consumed by services. Implement these contracts to add another storage adapter.
 - `server/repositories/` — SQLite adapters: all resource/booking queries and mutations. Storage conflicts become `RepositoryConflictError`; services translate them to user-facing `AppError`s.
 - `server/database/connection.ts` — `openDatabase(path)` initializes SQLite; `schema.ts` contains idempotent STRICT tables, indexes, WAL, FKs and the overlap trigger; `seed.ts` inserts four initial resources when empty. Tests use `':memory:'`.
-- `server/errors.ts` — transport-independent application errors (`validation`, `notFound`, `conflict`) and storage conflict errors. `server/middleware/error-handler.ts` maps application errors to HTTP 400/404/409 and preserves the `{ "error": "..." }` API format.
-- `server/tests/` — service/database integration and HTTP regression tests, including independent SQLite connections and concurrent HTTP requests.
+- `server/errors.ts` — transport-independent application errors (`validation`, `notFound`, `conflict`) and storage conflict errors. `server/middleware/error-handler.ts` maps application errors to HTTP 400/404/409, malformed or oversized JSON to its parser status (400/413), anything else to a logged 500, always in the `{ "error": "..." }` API format.
+- `server/tests/booking.test.ts` — the single test file: service/database integration and HTTP regression tests, including independent SQLite connections and concurrent HTTP requests.
 
 ### Client
 
@@ -92,5 +92,3 @@ The client is a single-page app without a router. Each React component has its o
 - **Overlap prevention lives in the SQLite trigger `prevent_overlap`** in `server/database/schema.ts`. It raises `booking_overlap` inside INSERT; the SQLite adapter translates it to a repository conflict, the booking service produces an application conflict, and HTTP middleware returns 409. Keep this database guarantee: a read-then-insert check cannot protect concurrent requests and separate connections. Intervals are half-open (`[10:00, 11:00)` and `[11:00, 12:00)` may coexist).
 - Keep service validation, applicable SQL `CHECK` constraints and `client/features/bookings/BookingForm.tsx` validation consistent when changing rules. SQL currently checks resource kind/capacity, slot alignment and positive interval; service validation additionally checks duration, future start and cancellation rules.
 - `GET /api/bookings` requires `from`/`to` (ms, span ≤ 32 days) and returns bookings that _intersect_ the interval, with an optional `resourceId` filter.
-
-There is no authentication: anyone can see and cancel any unfinished booking. The organizer name is only remembered in `localStorage` (`mesto-organizer`).
