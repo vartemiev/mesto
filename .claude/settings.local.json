@@ -11,12 +11,16 @@
         ]
       }
     ],
-    "PreToolUse": [{
-      "matcher": "Write|Edit",
-      "hooks": [{
-        "type": "command",
-        "command": "jq -e '.tool_input.file_path | test(\"\\.env$\") | not' >/dev/null || { echo 'refused: .env is protected' >&2; exit 2; }"
-      }]
-    }]
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -e '.tool_input.file_path | test(\"\\\\.env$\") | not' >/dev/null || { echo 'refused: .env is protected' >&2; exit 2; }"
+          }
+        ]
+      }
+    ]
   }
 }
