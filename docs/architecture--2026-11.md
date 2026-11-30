@@ -37,5 +37,5 @@ flowchart BT
 
 Схема в целом совпадает с реальными зависимостями, но два места на наброске упрощены:
 
-- **`container.ts` → `app.ts`.** Напрямую эти файлы друг друга не вызывают: `app.ts` берёт из `container.ts` только тип `Services`. Готовые сервисы передаёт в приложение `server/index.ts`: он вызывает `createServices(db)`, а затем `createApp(services)`.
+- **`container.ts` → `app.ts`.** Напрямую эти файлы друг друга не вызывают: `app.ts` берёт из `container.ts` только тип `Services`. Готовые сервисы передаёт в приложение `../server/index.ts`: он вызывает `createServices(db)`, а затем `createApp(services)`.
 - **`/repositories` → `/services`.** Сервисы не импортируют репозитории. Репозитории подключает к ним `container.ts`, и он же создаёт сами сервисы. Поэтому на схеме не хватает стрелки `services --> container`.

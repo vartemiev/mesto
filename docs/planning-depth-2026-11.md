@@ -5,11 +5,11 @@ Effort: Extra high
 ## Context
 `plan--2026-11.md` вводит теги бронирований. Первый шаг — «Общие типы» в `shared/types.ts`: поле `tags` в `Booking` и общие константы правил, которые позже используют сервер и клиент.
 
-Если сделать `tags: string[]` обязательным, `npm run check` упадёт в `server/services/booking-service.ts` (вызов `bookings.create` без `tags`). Поэтому, по согласованию с пользователем, сервис временно передаёт `tags: []`, чтобы `npm run validate` оставался зелёным до следующих шагов.
+Если сделать `tags: string[]` обязательным, `npm run check` упадёт в `../server/services/booking-service.ts` (вызов `bookings.create` без `tags`). Поэтому, по согласованию с пользователем, сервис временно передаёт `tags: []`, чтобы `npm run validate` оставался зелёным до следующих шагов.
 
 ## Изменения
 
-**`shared/types.ts`**
+**`../shared/types.ts`**
 - В `Booking` добавить `tags: string[];` (после `organizer`). `BookingInput` получит поле автоматически.
 - Добавить константы рядом с `SLOT`/`MAX_DURATION`:
   ```ts
@@ -18,7 +18,7 @@ Effort: Extra high
   export const BOOKING_TAG_PRESETS = ['Тимбилдинг', 'Игры', 'Пиво', 'Пицца'] as const;
   ```
 
-**`server/services/booking-service.ts`** (временная заглушка)
+**`../server/services/booking-service.ts`** (временная заглушка)
 - В `create`: `bookings.create({ resourceId, title, organizer, tags: [], start, end, createdAt: now })`. На шаге «Сервис» заменяется на `tags(data.tags)`.
 
 Остальное не трогаем:
@@ -28,7 +28,7 @@ Effort: Extra high
 
 ## Verification
 - `npm run validate` (check + lint + format:check + tests) должен пройти.
-- `npm run build`: клиент импортирует `shared/types.ts`, поэтому нужно проверить, что сборка проходит.
+- `npm run build`: клиент импортирует `../shared/types.ts`, поэтому нужно проверить, что сборка проходит.
 
 ---
 
@@ -40,7 +40,7 @@ Effort: ultrathink
 
 ## Что сделано
 
-Изменён **только** `shared/types.ts`.
+Изменён **только** `../shared/types.ts`.
 
 - В `Booking` добавлено поле `tags: string[];` после `organizer`. `BookingInput` (`Omit<Booking, 'id' | 'createdAt'>`) получает его автоматически; в коде этот тип сейчас нигде не используется, поэтому на остальное он не влияет.
 - Рядом с `SLOT`/`MAX_DURATION` добавлены константы с коротким комментарием о правилах (обрезка пробелов, сравнение повторов через `toLocaleLowerCase('ru-RU')`):
@@ -68,5 +68,5 @@ Effort: ultrathink
 
 ## Не сделано на этом шаге
 
-- Описание `shared/types.ts` в `CLAUDE.md` не обновлялось — это шаг «Документация» в конце плана.
+- Описание `../shared/types.ts` в `CLAUDE.md` не обновлялось — это шаг «Документация» в конце плана.
 - Коммит не создавался.

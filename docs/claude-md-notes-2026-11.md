@@ -12,8 +12,8 @@ An endpoint passes through four layers: **route → controller → service → r
 
 `ResourceRepository.findById` already exists, so this example doesn't need a new method. If yours does, add it in two places:
 
-- the interface in `server/services/repositories.ts`
-- the SQLite adapter in `server/repositories/sqlite-resource-repository.ts`
+- the interface in `../server/services/repositories.ts`
+- the SQLite adapter in `../server/repositories/sqlite-resource-repository.ts`
 
 Keep SQL static and pass values through `?` parameters. Lint rejects interpolation inside `prepare`/`exec`:
 
@@ -31,7 +31,7 @@ Turn storage errors such as `UNIQUE constraint` into `RepositoryConflictError`. 
 
 ### 2. Service: validation and business rules
 
-`server/services/resource-service.ts`. Take input as `unknown` and validate it with the helpers in `validation.ts`. Throw `AppError` with `'validation'`, `'notFound'` or `'conflict'`, with the message in Russian:
+`../server/services/resource-service.ts`. Take input as `unknown` and validate it with the helpers in `validation.ts`. Throw `AppError` with `'validation'`, `'notFound'` or `'conflict'`, with the message in Russian:
 
 ```ts
 get(id: unknown) {
@@ -45,7 +45,7 @@ get(id: unknown) {
 
 ### 3. Controller: HTTP adapter
 
-`server/controllers/resource-controller.ts`. It reads params, calls the service and sets the status. This step uses the same id parsing as `bookings.cancel`:
+`../server/controllers/resource-controller.ts`. It reads params, calls the service and sets the status. This step uses the same id parsing as `bookings.cancel`:
 
 ```ts
 const get: RequestHandler<{ id: string }> = (req, res) => {
@@ -58,7 +58,7 @@ You don't need `try/catch`. Express 5 sends thrown errors to `error-handler.ts`,
 
 ### 4. Route
 
-`server/routes/api.ts`. Register it **before** the fallback `router.use(...)`. Anything registered after the fallback is never reached:
+`../server/routes/api.ts`. Register it **before** the fallback `router.use(...)`. Anything registered after the fallback is never reached:
 
 ```ts
 router.get('/resources/:id', resources.get);
@@ -69,12 +69,12 @@ router.get('/resources/:id', resources.get);
 If you only add a method to an existing service, `container.ts` and `app.ts` don't change. If you add a new resource type, you need to:
 
 - create its repository, service and controller files following the same patterns
-- wire the repository into the service in `createServices` (`server/container.ts`)
+- wire the repository into the service in `createServices` (`../server/container.ts`)
 - create the controller in `createApiRouter`
 
 ### 6. Tests
 
-Add cases to `server/tests/booking.test.ts`. Tests use the real composition (`openDatabase(':memory:')` + `createServices`). For HTTP behavior, follow the existing `HTTP API` test, which runs `createApp(services).listen(0, '127.0.0.1')` and calls the API with `fetch`:
+Add cases to `../server/tests/booking.test.ts`. Tests use the real composition (`openDatabase(':memory:')` + `createServices`). For HTTP behavior, follow the existing `HTTP API` test, which runs `createApp(services).listen(0, '127.0.0.1')` and calls the API with `fetch`:
 
 ```ts
 assert.equal((await fetch(`${url}/resources/1`)).status, 200);
@@ -87,14 +87,14 @@ Test names are in Russian.
 ### 7. Check and use it
 
 - Run `npm run validate`.
-- To call it from the client, use the fetch wrapper in `client/lib/api.ts`. It already shows the server's error message.
+- To call it from the client, use the fetch wrapper in `../client/lib/api.ts`. It already shows the server's error message.
 - If the endpoint changes the booking rules, keep three places in sync: service validation, the SQL `CHECK` constraints in `schema.ts`, and the validation in `BookingForm.tsx`.
 
 ---
 
 ## Q2. What kind of tests do we have at the moment in the project?
 
-All tests are server-side, in one file: `server/tests/booking.test.ts`. They use Node's built-in `node:test` and `node:assert/strict`, with no Jest or Vitest. There are 7 tests and all of them passed when run with `npm test` on 2026-11-20. There are no client tests at all.
+All tests are server-side, in one file: `../server/tests/booking.test.ts`. They use Node's built-in `node:test` and `node:assert/strict`, with no Jest or Vitest. There are 7 tests and all of them passed when run with `npm test` on 2026-11-20. There are no client tests at all.
 
 ### How they're set up
 
@@ -126,10 +126,10 @@ All tests are server-side, in one file: `server/tests/booking.test.ts`. They use
 
 ### Gaps
 
-- **Client:** no component, hook or `client/lib/date.ts` tests.
+- **Client:** no component, hook or `../client/lib/date.ts` tests.
 - **HTTP:** nothing calls `GET`/`POST /api/resources` or checks the 413 for bodies over 16 kB.
 - **`GET /bookings` validation:** missing `from`/`to` and spans over 32 days are never tested.
 - **Fake repositories:** the service factories accept any repository, but every test uses SQLite.
-- **Production mode:** serving `dist/` and the SPA fallback in `server/index.ts` aren't tested.
+- **Production mode:** serving `../dist` and the SPA fallback in `server/index.ts` aren't tested.
 
 The file is named `booking.test.ts`, but it also holds the resource and HTTP tests. `npm test` runs every `server/tests/*.test.ts`, so it can be split into several files and they'll all still run.

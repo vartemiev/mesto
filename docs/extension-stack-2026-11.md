@@ -16,7 +16,7 @@ The reviewer runs on a smaller model, and these findings have not been independe
 2. **[Medium] Tag rules are duplicated on the client and the server**
    - Files: `client/features/bookings/tags.ts:3-19` and `server/services/validation.ts:29-46`
    - Problem: normalization, length and count checks, deduplication and the error message are written twice: trimming, the `toLocaleLowerCase('ru-RU')` key, the length check, the limit and deduplication. They match today, but the plan asked for shared constants so the rules would not drift apart. A change on one side would cause a mismatch that neither the compiler nor the tests would catch, because there are no client tests.
-   - Recommendation: move `normalizeTag`/`tagKey`, the validation and the error message into a shared module (for example `shared/tags.ts`, next to the constants in `shared/types.ts`), use it from both `validation.ts` and `tags.ts`, and add a test for it.
+   - Recommendation: move `normalizeTag`/`tagKey`, the validation and the error message into a shared module (for example `shared/tags.ts`, next to the constants in `../shared/types.ts`), use it from both `validation.ts` and `tags.ts`, and add a test for it.
 
 3. **[Low] `toBooking` does not narrow database data to a verified type**
    - File: `server/repositories/sqlite-booking-repository.ts:8-17`
@@ -69,12 +69,12 @@ The reviewer runs on a smaller model, and these findings have not been independe
     - Recommendation: add a test with a database file created by the old schema, and a test with two connections that write tags.
 
 13. **[Low] Small tag styles**
-    - File: `client/app/styles.css` (around lines 1591, 1595 and 1613)
+    - File: `../client/app/styles.css` (around lines 1591, 1595 and 1613)
     - Problem: the tag remove button (`.tag-remove`) is about 11px, compact badges use 9px text and the tag field uses 11px. These are small tap targets and hard-to-read text.
     - Recommendation: enlarge the remove button's hit area to 24px and raise badge text to at least 10–11px.
 
 ## Scope
 
-Read in full (21 files: the full diff plus whole files): `App.tsx`, `WorkspacePanel.tsx`, `BookingForm.tsx`, `BookingDetails.tsx`, `BookingRow.tsx`, `BookingList.tsx`, `BookingTags.tsx`, `TagInput.tsx`, `tags.ts`, `ResourceFilters.tsx`, `Timeline.tsx`, `schema.ts`, `connection.ts`, `sqlite-booking-repository.ts`, `booking-service.ts`, `validation.ts`, `services/repositories.ts`, `shared/types.ts`, `booking.test.ts`, `Icon.tsx`, `plan--2026-11.md`. `CLAUDE.md` and `styles.css` were reviewed through the diff only.
+Read in full (21 files: the full diff plus whole files): `App.tsx`, `WorkspacePanel.tsx`, `BookingForm.tsx`, `BookingDetails.tsx`, `BookingRow.tsx`, `BookingList.tsx`, `BookingTags.tsx`, `TagInput.tsx`, `tags.ts`, `ResourceFilters.tsx`, `Timeline.tsx`, `schema.ts`, `connection.ts`, `sqlite-booking-repository.ts`, `booking-service.ts`, `validation.ts`, `services/repositories.ts`, `../shared/types.ts`, `booking.test.ts`, `Icon.tsx`, `plan--2026-11.md`. `CLAUDE.md` and `styles.css` were reviewed through the diff only.
 
-Not reviewed: `server/container.ts`, `server/app.ts`, controllers and routes, the error handler, `client/lib/api.ts`, `Modal.tsx`, `ScheduleStats.tsx`, `useWorkspaceData.ts`, `client/lib/date.ts`, and the parts of `styles.css` outside the diff. The reviewer did not run tests or the build, because it is read-only. `npm run validate` and `npm run build` were run separately and pass.
+Not reviewed: `../server/container.ts`, `server/app.ts`, controllers and routes, the error handler, `client/lib/api.ts`, `Modal.tsx`, `ScheduleStats.tsx`, `useWorkspaceData.ts`, `client/lib/date.ts`, and the parts of `styles.css` outside the diff. The reviewer did not run tests or the build, because it is read-only. `npm run validate` and `npm run build` were run separately and pass.
