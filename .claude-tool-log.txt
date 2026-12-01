@@ -10,3 +10,6 @@
 [2026-11-24T15:25:48Z] Edit on /Users/vartemev/AI course/mesto/README.md
 [2026-11-24T15:25:48Z] Edit on /Users/vartemev/AI course/mesto/CLAUDE.md
 [2026-11-24T15:25:48Z] Edit on /Users/vartemev/AI course/mesto/AGENTS.md
+[2026-12-01T11:33:26Z] Write on /Users/vartemev/AI course/mesto/docs/spec-recurring-booking-2026-12.md
+[2026-12-01T14:44:23Z] Write on /Users/vartemev/.claude/plans/luminous-spinning-puppy.md
+[2026-12-01T14:50:33Z] Write on /Users/vartemev/.claude/plans/luminous-spinning-puppy.md
