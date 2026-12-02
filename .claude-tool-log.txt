@@ -13,3 +13,13 @@
 [2026-12-01T11:33:26Z] Write on /Users/vartemev/AI course/mesto/docs/spec-recurring-booking-2026-12.md
 [2026-12-01T14:44:23Z] Write on /Users/vartemev/.claude/plans/luminous-spinning-puppy.md
 [2026-12-01T14:50:33Z] Write on /Users/vartemev/.claude/plans/luminous-spinning-puppy.md
+[2026-12-01T15:50:27Z] Edit on /Users/vartemev/AI course/mesto/shared/types.ts
+[2026-12-01T15:50:29Z] Edit on /Users/vartemev/AI course/mesto/server/errors.ts
+[2026-12-01T15:50:30Z] Edit on /Users/vartemev/AI course/mesto/server/services/repositories.ts
+[2026-12-01T15:50:34Z] Edit on /Users/vartemev/AI course/mesto/server/repositories/sqlite-booking-repository.ts
+[2026-12-01T15:50:39Z] Edit on /Users/vartemev/AI course/mesto/server/repositories/sqlite-booking-repository.ts
+[2026-12-01T15:50:43Z] Edit on /Users/vartemev/AI course/mesto/server/services/booking-service.ts
+[2026-12-01T15:50:48Z] Edit on /Users/vartemev/AI course/mesto/server/services/booking-service.ts
+[2026-12-01T15:50:50Z] Edit on /Users/vartemev/AI course/mesto/server/controllers/booking-controller.ts
+[2026-12-01T15:50:51Z] Edit on /Users/vartemev/AI course/mesto/server/routes/api.ts
+[2026-12-02T08:44:13Z] Edit on /Users/vartemev/AI course/mesto/client/features/bookings/BookingForm.tsx

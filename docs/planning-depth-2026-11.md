@@ -3,6 +3,7 @@ Effort: Extra high
 # Шаг 1 плана «Теги бронирований»: общие типы
 
 ## Context
+
 `plan--2026-11.md` вводит теги бронирований. Первый шаг — «Общие типы» в `shared/types.ts`: поле `tags` в `Booking` и общие константы правил, которые позже используют сервер и клиент.
 
 Если сделать `tags: string[]` обязательным, `npm run check` упадёт в `../server/services/booking-service.ts` (вызов `bookings.create` без `tags`). Поэтому, по согласованию с пользователем, сервис временно передаёт `tags: []`, чтобы `npm run validate` оставался зелёным до следующих шагов.
@@ -10,6 +11,7 @@ Effort: Extra high
 ## Изменения
 
 **`../shared/types.ts`**
+
 - В `Booking` добавить `tags: string[];` (после `organizer`). `BookingInput` получит поле автоматически.
 - Добавить константы рядом с `SLOT`/`MAX_DURATION`:
   ```ts
@@ -19,14 +21,17 @@ Effort: Extra high
   ```
 
 **`../server/services/booking-service.ts`** (временная заглушка)
+
 - В `create`: `bookings.create({ resourceId, title, organizer, tags: [], start, end, createdAt: now })`. На шаге «Сервис» заменяется на `tags(data.tags)`.
 
 Остальное не трогаем:
+
 - репозиторий приводит строки через `as unknown as Booking`, поэтому компилируется без изменений;
 - клиент не использует `BookingInput`;
 - контракт `BookingRepository.create(Omit<Booking, 'id'>)` получит `tags` из типа сам.
 
 ## Verification
+
 - `npm run validate` (check + lint + format:check + tests) должен пройти.
 - `npm run build`: клиент импортирует `../shared/types.ts`, поэтому нужно проверить, что сборка проходит.
 
