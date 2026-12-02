@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { MAX_DURATION, SLOT } from '../../../shared/types.ts';
+import { MAX_DURATION, MAX_SERIES, MIN_SERIES, SLOT } from '../../../shared/types.ts';
 import type { Booking, Resource } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../lib/api.ts';
-import { duration, inputTime, nextSlot } from '../../lib/date.ts';
+import { duration, inputTime, nextSlot, seriesDates, seriesLabel } from '../../lib/date.ts';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Modal } from '../../components/ui/Modal.tsx';
 
@@ -16,7 +16,7 @@ export function BookingForm({
   resources: Resource[];
   initial: { resourceId?: number; start: number };
   onClose: () => void;
-  onSaved: (booking: Booking) => void;
+  onSaved: (bookings: Booking[]) => void;
 }) {
   const [resourceId, setResourceId] = useState(initial.resourceId || resources[0]?.id || 0);
   const [title, setTitle] = useState('');
@@ -29,16 +29,24 @@ export function BookingForm({
   });
   const [start, setStart] = useState(() => inputTime(initial.start));
   const [end, setEnd] = useState(() => inputTime(initial.start + 3600000));
+  const [repeat, setRepeat] = useState(false);
+  const [count, setCount] = useState(4);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const startMs = new Date(start).getTime();
   const endMs = new Date(end).getTime();
   const resource = resources.find((item) => item.id === resourceId);
+  const countValid = Number.isInteger(count) && count >= MIN_SERIES && count <= MAX_SERIES;
+  const validInterval = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs;
+  const preview = useMemo(
+    () =>
+      repeat && countValid && validInterval ? seriesLabel(seriesDates(startMs, endMs, count)) : '',
+    [repeat, countValid, validInterval, startMs, endMs, count],
+  );
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError('');
-    // eslint-disable-next-line react-hooks/purity -- Время читается при отправке формы, а не при рендере.
     if (startMs < Date.now()) {
       setError('Выберите время в будущем.');
       return;
@@ -56,18 +64,25 @@ export function BookingForm({
       setError('Выберите время с шагом 15 минут.');
       return;
     }
+    if (repeat && !countValid) {
+      setError(`Количество встреч в серии — от ${MIN_SERIES} до ${MAX_SERIES}.`);
+      return;
+    }
     setBusy(true);
     try {
-      const booking = await api<Booking>('/bookings', {
-        method: 'POST',
-        body: JSON.stringify({ resourceId, title, organizer, start: startMs, end: endMs }),
-      });
+      const payload = { resourceId, title, organizer, start: startMs, end: endMs };
+      const saved = repeat
+        ? await api<Booking[]>('/bookings/series', {
+            method: 'POST',
+            body: JSON.stringify({ ...payload, count }),
+          })
+        : [await api<Booking>('/bookings', { method: 'POST', body: JSON.stringify(payload) })];
       try {
         localStorage.setItem('mesto-organizer', organizer.trim());
       } catch {
         /* Storage is optional. */
       }
-      onSaved(booking);
+      onSaved(saved);
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -165,6 +180,34 @@ export function BookingForm({
             <span>·</span>
             {Intl.DateTimeFormat().resolvedOptions().timeZone}
           </p>
+          <label className="form-check">
+            <input
+              type="checkbox"
+              checked={repeat}
+              onChange={(event) => setRepeat(event.target.checked)}
+            />
+            Повторять каждую неделю
+          </label>
+          {repeat && (
+            <label>
+              Количество встреч
+              <input
+                type="number"
+                min={MIN_SERIES}
+                max={MAX_SERIES}
+                step={1}
+                value={Number.isNaN(count) ? '' : count}
+                onChange={(event) => setCount(event.target.valueAsNumber)}
+                required
+              />
+            </label>
+          )}
+          {preview && (
+            <p className="series-preview">
+              <Icon name="clock" size={16} />
+              {preview}
+            </p>
+          )}
         </fieldset>
         {error && (
           <p className="form-error" role="alert">

@@ -1,4 +1,4 @@
-import { SLOT } from '../../shared/types.ts';
+import { SLOT, WEEK } from '../../shared/types.ts';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -49,4 +49,25 @@ export function duration(start: number, end: number): string {
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+export function seriesDates(start: number, end: number, count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    start: start + i * WEEK,
+    end: end + i * WEEK,
+  }));
+}
+
+const shortDate = (value: number) =>
+  new Date(value)
+    .toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })
+    .replace(/\./g, '');
+const range = (item: { start: number; end: number }) => `${time(item.start)}–${time(item.end)}`;
+
+// Dates are local, so a daylight-saving shift inside the series is visible before submitting.
+export function seriesLabel(items: { start: number; end: number }[]): string {
+  const sameTime = items.every((item) => range(item) === range(items[0]));
+  return sameTime
+    ? `${items.map((item) => shortDate(item.start)).join(', ')} — ${range(items[0])}`
+    : items.map((item) => `${shortDate(item.start)} ${range(item)}`).join(', ');
 }

@@ -12,7 +12,7 @@ import type { ErrorCode } from '../errors.ts';
 import { AppError } from '../errors.ts';
 import { openDatabase } from '../database/connection.ts';
 import type { Booking } from '../../shared/types.ts';
-import { SLOT } from '../../shared/types.ts';
+import { SLOT, WEEK } from '../../shared/types.ts';
 
 const now = Date.UTC(2030, 0, 1);
 const start = now + 10 * 3600000;
@@ -178,5 +178,173 @@ void test('HTTP API: конкурирующие запросы, выборка �
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
+  }
+});
+
+const seriesInput = { ...input, count: 3 };
+const bookingCount = () => db.prepare('SELECT COUNT(*) AS count FROM bookings').get()?.count;
+
+void test('серия: создаёт встречи со сдвигом ровно в неделю, остальные поля совпадают', () => {
+  const series = services.bookings.createSeries(seriesInput, now);
+  assert.equal(series.length, 3);
+  series.forEach((booking, i) => {
+    assert.equal(booking.start, start + i * WEEK);
+    assert.equal(booking.end, start + 3600000 + i * WEEK);
+    assert.equal(booking.title, 'Планирование');
+    assert.equal(booking.organizer, 'Анна');
+    assert.equal(booking.resourceId, 1);
+    assert.equal(booking.createdAt, now);
+  });
+  assert.equal(bookingCount(), 3);
+});
+
+void test('серия: максимум 8 встреч, последняя через 49 дней', () => {
+  const series = services.bookings.createSeries({ ...seriesInput, count: 8 }, now);
+  assert.equal(series.length, 8);
+  assert.equal(series[7].start - series[0].start, 49 * 86400000);
+});
+
+void test('серия: встречи видны в расписании по неделям и отменяются по одной', () => {
+  const series = services.bookings.createSeries(seriesInput, now);
+  for (const [i, booking] of series.entries()) {
+    const from = start + i * WEEK - SLOT;
+    const found = services.bookings.list({ from: String(from), to: String(from + 86400000) });
+    assert.deepEqual(
+      found.map((item) => item.id),
+      [booking.id],
+    );
+  }
+  services.bookings.cancel(series[1].id, now);
+  assert.deepEqual(
+    db
+      .prepare('SELECT id FROM bookings ORDER BY id')
+      .all()
+      .map((row) => row.id),
+    [series[0].id, series[2].id],
+  );
+});
+
+void test('серия: касание концами с чужой бронью не считается пересечением', () => {
+  services.bookings.create({ ...input, start: start + WEEK, end: start + WEEK + 3600000 }, now);
+  const touching = { ...seriesInput, start: start + 3600000, end: start + 7200000 };
+  assert.equal(services.bookings.createSeries(touching, now).length, 3);
+});
+
+void test('серия: неверное количество встреч — 400, ничего не создаётся', () => {
+  for (const count of [undefined, 1.5, '3', 1, 0, 9, 12, null]) {
+    assert.throws(
+      () => services.bookings.createSeries({ ...input, count }, now),
+      (error: unknown) =>
+        hasCode('validation')(error) &&
+        error instanceof Error &&
+        error.message === 'Количество встреч в серии — от 2 до 8.',
+    );
+  }
+  assert.equal(bookingCount(), 0);
+});
+
+void test('серия: базовые ошибки совпадают с одиночным бронированием', () => {
+  for (const bad of [
+    { end: start + 3600001 },
+    { start: now - 3600000, end: now },
+    { title: '  ' },
+    { end: start + 13 * 3600000 },
+  ]) {
+    const single = (() => {
+      try {
+        services.bookings.create({ ...input, ...bad }, now);
+      } catch (error) {
+        return error;
+      }
+    })();
+    assert.ok(single instanceof AppError);
+    assert.throws(
+      () => services.bookings.createSeries({ ...seriesInput, ...bad }, now),
+      (error: unknown) =>
+        error instanceof AppError && error.code === single.code && error.message === single.message,
+    );
+  }
+  assert.equal(bookingCount(), 0);
+});
+
+void test('серия: несуществующий ресурс — 404', () => {
+  assert.throws(
+    () => services.bookings.createSeries({ ...seriesInput, resourceId: 999 }, now),
+    hasCode('notFound'),
+  );
+});
+
+void test('серия: конфликт называет номер встречи и откатывает всю серию', () => {
+  const blocker = {
+    ...input,
+    start: start + 2 * WEEK + SLOT * 2,
+    end: start + 2 * WEEK + SLOT * 6,
+  };
+  services.bookings.create(blocker, now);
+  assert.throws(
+    () => services.bookings.createSeries({ ...seriesInput, count: 5 }, now),
+    (error: unknown) =>
+      hasCode('conflict')(error) &&
+      error instanceof Error &&
+      error.message ===
+        'Встреча 3 из 5 пересекается с существующим бронированием. Серия не создана.',
+  );
+  assert.equal(bookingCount(), 1);
+  services.bookings.cancel(1, now);
+  services.bookings.create({ ...input, start: start - SLOT, end: start + SLOT }, now);
+  assert.throws(
+    () => services.bookings.createSeries(seriesInput, now),
+    (error: unknown) => error instanceof Error && error.message.startsWith('Встреча 1 из 3'),
+  );
+  assert.equal(bookingCount(), 1);
+});
+
+void test('HTTP API: серия, формат ответа и параллельные серии через разные соединения', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mesto-'));
+  const first = openDatabase(join(dir, 'test.sqlite'));
+  const second = openDatabase(join(dir, 'test.sqlite'));
+  const servers = [first, second].map((connection) =>
+    createApp(createServices(connection)).listen(0, '127.0.0.1'),
+  );
+  try {
+    await Promise.all(servers.map((server) => once(server, 'listening')));
+    const urls = servers.map((server) => {
+      const address = server.address();
+      assert.ok(address && typeof address === 'object');
+      return `http://127.0.0.1:${address.port}/api`;
+    });
+    const post = (url: string, path: string, body: unknown) =>
+      fetch(`${url}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const single = await post(urls[0], '/bookings', {
+      ...input,
+      start: start + 30 * 86400000,
+      end: start + 30 * 86400000 + 3600000,
+    });
+    assert.equal(single.status, 201);
+    assert.ok(!Array.isArray(await single.json()));
+    const racing = await Promise.all([
+      post(urls[0], '/bookings/series', { ...seriesInput, count: 4 }),
+      post(urls[1], '/bookings/series', {
+        ...seriesInput,
+        start: start + WEEK,
+        end: start + WEEK + 3600000,
+        count: 4,
+      }),
+    ]);
+    assert.deepEqual(racing.map((response) => response.status).sort(), [201, 409]);
+    const winner = racing.find((response) => response.status === 201);
+    const created = (await winner?.json()) as Booking[];
+    assert.equal(created.length, 4);
+    const total = first.prepare('SELECT COUNT(*) AS count FROM bookings').get()?.count;
+    assert.equal(total, 5);
+  } finally {
+    await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+    first.close();
+    second.close();
+    rmSync(dir, { recursive: true });
   }
 });

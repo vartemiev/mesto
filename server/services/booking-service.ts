@@ -1,4 +1,4 @@
-import { MAX_DURATION, SLOT } from '../../shared/types.ts';
+import { MAX_DURATION, MAX_SERIES, MIN_SERIES, SLOT, WEEK } from '../../shared/types.ts';
 import { AppError, RepositoryConflictError } from '../errors.ts';
 import type { BookingRepository, ResourceRepository } from './repositories.ts';
 import { object, positiveId, text } from './validation.ts';
@@ -7,6 +7,32 @@ export function createBookingService(
   bookings: BookingRepository,
   resources: Pick<ResourceRepository, 'findById'>,
 ) {
+  // Shared by single bookings and series, so both report identical validation errors.
+  function parseBooking(data: Record<string, unknown>, now: number) {
+    const resourceId = positiveId(data.resourceId);
+    const title = text(data.title, 'Название встречи', 80);
+    const organizer = text(data.organizer, 'Организатор', 60);
+    const { start, end } = data;
+    if (
+      typeof start !== 'number' ||
+      typeof end !== 'number' ||
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      !Number.isFinite(new Date(start).getTime()) ||
+      !Number.isFinite(new Date(end).getTime())
+    ) {
+      throw new AppError('validation', 'Передайте корректные начало и конец в миллисекундах Unix.');
+    }
+    if (start % SLOT !== 0 || end % SLOT !== 0) {
+      throw new AppError('validation', 'Выберите время с шагом 15 минут.');
+    }
+    if (end <= start || end - start > MAX_DURATION) {
+      throw new AppError('validation', 'Длительность бронирования — от 15 минут до 12 часов.');
+    }
+    if (start < now) throw new AppError('validation', 'Нельзя забронировать время в прошлом.');
+    return { resourceId, title, organizer, start, end };
+  }
+
   return {
     list(query: { from?: unknown; to?: unknown; resourceId?: unknown }) {
       const { from, to, resourceId } = query;
@@ -30,31 +56,7 @@ export function createBookingService(
       return bookings.list({ from: start, to: end, resourceId: id });
     },
     create(input: unknown, now = Date.now()) {
-      const data = object(input);
-      const resourceId = positiveId(data.resourceId);
-      const title = text(data.title, 'Название встречи', 80);
-      const organizer = text(data.organizer, 'Организатор', 60);
-      const { start, end } = data;
-      if (
-        typeof start !== 'number' ||
-        typeof end !== 'number' ||
-        !Number.isSafeInteger(start) ||
-        !Number.isSafeInteger(end) ||
-        !Number.isFinite(new Date(start).getTime()) ||
-        !Number.isFinite(new Date(end).getTime())
-      ) {
-        throw new AppError(
-          'validation',
-          'Передайте корректные начало и конец в миллисекундах Unix.',
-        );
-      }
-      if (start % SLOT !== 0 || end % SLOT !== 0) {
-        throw new AppError('validation', 'Выберите время с шагом 15 минут.');
-      }
-      if (end <= start || end - start > MAX_DURATION) {
-        throw new AppError('validation', 'Длительность бронирования — от 15 минут до 12 часов.');
-      }
-      if (start < now) throw new AppError('validation', 'Нельзя забронировать время в прошлом.');
+      const { resourceId, title, organizer, start, end } = parseBooking(object(input), now);
       if (!resources.findById(resourceId)) throw new AppError('notFound', 'Ресурс не найден.');
       try {
         return bookings.create({ resourceId, title, organizer, start, end, createdAt: now });
@@ -63,6 +65,40 @@ export function createBookingService(
           throw new AppError(
             'conflict',
             'Это время уже занято. Выберите другой интервал или ресурс.',
+          );
+        }
+        throw error;
+      }
+    },
+    createSeries(input: unknown, now = Date.now()) {
+      const data = object(input);
+      const base = parseBooking(data, now);
+      const { count } = data;
+      if (
+        typeof count !== 'number' ||
+        !Number.isInteger(count) ||
+        count < MIN_SERIES ||
+        count > MAX_SERIES
+      ) {
+        throw new AppError(
+          'validation',
+          `Количество встреч в серии — от ${MIN_SERIES} до ${MAX_SERIES}.`,
+        );
+      }
+      if (!resources.findById(base.resourceId)) throw new AppError('notFound', 'Ресурс не найден.');
+      const items = Array.from({ length: count }, (_, i) => ({
+        ...base,
+        start: base.start + i * WEEK,
+        end: base.end + i * WEEK,
+        createdAt: now,
+      }));
+      try {
+        return bookings.createMany(items);
+      } catch (error) {
+        if (error instanceof RepositoryConflictError) {
+          throw new AppError(
+            'conflict',
+            `Встреча ${(error.index ?? 0) + 1} из ${count} пересекается с существующим бронированием. Серия не создана.`,
           );
         }
         throw error;

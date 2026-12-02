@@ -53,14 +53,18 @@ export function App() {
     setBookingForm({ resourceId, start: start ?? (isToday || to <= now ? nextSlot() : morning) });
   }
 
-  function saved(booking: Booking) {
+  function saved(created: Booking[]) {
     setBookingForm(null);
-    setDay(dateKey(booking.start));
+    setDay(dateKey(created[0].start));
     setView('schedule');
     setQuery('');
     setFilter('all');
     refresh();
-    setToast('Готово! Время забронировано.');
+    setToast(
+      created.length > 1
+        ? `Создано бронирований: ${created.length}`
+        : 'Готово! Время забронировано.',
+    );
   }
 
   return (

@@ -8,9 +8,12 @@ export function createBookingController(service: BookingService) {
   const create: RequestHandler = (req, res) => {
     res.status(201).json(service.create(req.body));
   };
+  const series: RequestHandler = (req, res) => {
+    res.status(201).json(service.createSeries(req.body));
+  };
   const cancel: RequestHandler<{ id: string }> = (req, res) => {
     service.cancel(/^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN);
     res.status(204).end();
   };
-  return { list, create, cancel };
+  return { list, create, series, cancel };
 }

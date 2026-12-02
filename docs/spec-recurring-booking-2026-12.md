@@ -93,8 +93,14 @@ Content-Type: application/json
 ### Ошибка: недопустимое количество
 
 ```json
-{ "resourceId": 1, "title": "Планёрка", "organizer": "Анна",
-  "start": 1796626800000, "end": 1796630400000, "count": 12 }
+{
+  "resourceId": 1,
+  "title": "Планёрка",
+  "organizer": "Анна",
+  "start": 1796626800000,
+  "end": 1796630400000,
+  "count": 12
+}
 ```
 
 ```http
