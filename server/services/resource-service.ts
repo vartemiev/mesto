@@ -1,11 +1,30 @@
 import { AppError, RepositoryConflictError } from '../errors.ts';
 import type { ResourceRepository } from './repositories.ts';
-import { object, text } from './validation.ts';
+import { positiveId, object, text } from './validation.ts';
 
 export function createResourceService(resources: ResourceRepository) {
   return {
-    list() {
-      return resources.list();
+    list(query: { archived?: unknown } = {}) {
+      const { archived } = query;
+      if (
+        archived !== undefined &&
+        archived !== 'true' &&
+        archived !== 'false' &&
+        archived !== 'all'
+      ) {
+        throw new AppError('validation', 'Недопустимое значение фильтра архива.');
+      }
+      return resources.list(archived ?? 'false');
+    },
+    setArchived(id: unknown, input: unknown) {
+      const resourceId = positiveId(id);
+      const { archived } = object(input);
+      if (typeof archived !== 'boolean') {
+        throw new AppError('validation', 'Поле archived должно быть true или false.');
+      }
+      const updated = resources.setArchived(resourceId, archived);
+      if (!updated) throw new AppError('notFound', 'Ресурс не найден.');
+      return updated;
     },
     create(input: unknown) {
       const data = object(input);

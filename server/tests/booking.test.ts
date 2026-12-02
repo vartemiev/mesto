@@ -348,3 +348,68 @@ void test('HTTP API: серия, формат ответа и параллель
     rmSync(dir, { recursive: true });
   }
 });
+
+void test('архив: флаг, фильтр списка и идемпотентный PATCH', () => {
+  assert.ok(services.resources.list().every((item) => item.archived === false));
+  const archived = services.resources.setArchived(2, { archived: true });
+  assert.equal(archived.archived, true);
+  assert.equal(archived.name, 'Тихая');
+  assert.deepEqual(
+    services.resources.list().map((item) => item.id),
+    [1, 3, 4],
+  );
+  assert.deepEqual(
+    services.resources.list({ archived: 'true' }).map((item) => item.id),
+    [2],
+  );
+  assert.equal(services.resources.list({ archived: 'all' }).length, 4);
+  assert.equal(services.resources.setArchived(2, { archived: true }).archived, true);
+  assert.equal(services.resources.setArchived(2, { archived: false }).archived, false);
+  assert.throws(() => services.resources.list({ archived: 'yes' }), hasCode('validation'));
+  assert.throws(
+    () => services.resources.setArchived(2, { archived: 'yes' }),
+    hasCode('validation'),
+  );
+  assert.throws(() => services.resources.setArchived(2, {}), hasCode('validation'));
+  assert.throws(() => services.resources.setArchived(999, { archived: true }), hasCode('notFound'));
+});
+
+void test('архив: нельзя бронировать, старые брони сохраняются и отменяются', () => {
+  const existing = services.bookings.create(input, now);
+  services.resources.setArchived(1, { archived: true });
+  const next = { ...input, start: start + 5 * 3600000, end: start + 6 * 3600000 };
+  assert.throws(() => services.bookings.create(next, now), hasCode('conflict'));
+  assert.throws(
+    () => services.bookings.createSeries({ ...next, count: 2 }, now),
+    hasCode('conflict'),
+  );
+  assert.throws(
+    () => services.bookings.create({ ...next, start: start + 1 }, now),
+    hasCode('validation'),
+  );
+  assert.throws(
+    () => services.bookings.create({ ...next, resourceId: 999 }, now),
+    hasCode('notFound'),
+  );
+  const from = String(start - 1);
+  const to = String(start + WEEK);
+  assert.equal(services.bookings.list({ from, to, resourceId: '1' }).length, 1);
+  services.bookings.cancel(existing.id, now);
+  services.resources.setArchived(1, { archived: false });
+  assert.ok(services.bookings.create(next, now));
+});
+
+void test('миграция добавляет колонку archived в старую базу', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mesto-'));
+  const path = join(dir, 'old.sqlite');
+  try {
+    const old = openDatabase(path);
+    old.exec('ALTER TABLE resources DROP COLUMN archived');
+    old.close();
+    const migrated = openDatabase(path);
+    assert.equal(createServices(migrated).resources.list().length, 4);
+    migrated.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

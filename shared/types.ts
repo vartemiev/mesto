@@ -7,6 +7,7 @@ export interface Resource {
   capacity: number;
   location: string;
   description: string;
+  archived: boolean;
 }
 
 export interface Booking {
@@ -19,7 +20,8 @@ export interface Booking {
   createdAt: number;
 }
 
-export type ResourceInput = Omit<Resource, 'id'>;
+export type ResourceInput = Omit<Resource, 'id' | 'archived'>;
+export type ArchiveFilter = 'false' | 'true' | 'all';
 export type BookingInput = Omit<Booking, 'id' | 'createdAt'>;
 export type SeriesInput = BookingInput & { count: number };
 export const SLOT = 15 * 60 * 1000;

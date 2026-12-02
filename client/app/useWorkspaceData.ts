@@ -18,7 +18,7 @@ export function useWorkspaceData(day: string) {
     const controller = new AbortController();
     const [from, to] = dayBounds(day);
     Promise.all([
-      api<Resource[]>('/resources', { signal: controller.signal }),
+      api<Resource[]>('/resources?archived=all', { signal: controller.signal }),
       api<Booking[]>(`/bookings?from=${from}&to=${to}`, { signal: controller.signal }),
     ])
       .then(([resources, bookings]) => {

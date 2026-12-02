@@ -10,11 +10,15 @@ const filters: [ResourceFilter, string][] = [
 export function ResourceFilters({
   filter,
   query,
+  showArchived,
+  onShowArchivedChange,
   onFilterChange,
   onQueryChange,
 }: {
   filter: ResourceFilter;
   query: string;
+  showArchived?: boolean;
+  onShowArchivedChange: (value: boolean) => void;
   onFilterChange: (filter: ResourceFilter) => void;
   onQueryChange: (query: string) => void;
 }) {
@@ -32,6 +36,16 @@ export function ResourceFilters({
           </button>
         ))}
       </div>
+      {showArchived !== undefined && (
+        <label className="archive-toggle">
+          <input
+            type="checkbox"
+            checked={showArchived}
+            onChange={(event) => onShowArchivedChange(event.target.checked)}
+          />
+          Показывать архивные
+        </label>
+      )}
       <label className="search-box">
         <Icon name="search" size={17} />
         <input

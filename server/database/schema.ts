@@ -8,7 +8,8 @@ export const schema = `
       kind TEXT NOT NULL CHECK (kind IN ('room', 'equipment')),
       capacity INTEGER NOT NULL CHECK (capacity BETWEEN 1 AND 100),
       location TEXT NOT NULL,
-      description TEXT NOT NULL
+      description TEXT NOT NULL,
+      archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1))
     ) STRICT;
 
     CREATE TABLE IF NOT EXISTS bookings (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Booking } from '../../shared/types.ts';
+import type { Booking, Resource } from '../../shared/types.ts';
 import type { ResourceFilter, View } from './types.ts';
 import { useWorkspaceData } from './useWorkspaceData.ts';
 import { WorkspacePanel } from './WorkspacePanel.tsx';
@@ -15,6 +15,7 @@ import { ResourceForm } from '../features/resources/ResourceForm.tsx';
 import { ScheduleStats } from '../features/schedule/ScheduleStats.tsx';
 import { useNow } from '../hooks/useNow.ts';
 import { useToast } from '../hooks/useToast.ts';
+import { api, errorMessage } from '../lib/api.ts';
 import { dateKey, dayBounds, nextSlot } from '../lib/date.ts';
 
 export function App() {
@@ -22,6 +23,7 @@ export function App() {
   const [day, setDay] = useState(() => dateKey());
   const [filter, setFilter] = useState<ResourceFilter>('all');
   const [query, setQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const [bookingForm, setBookingForm] = useState<{ resourceId?: number; start: number } | null>(
     null,
   );
@@ -31,16 +33,20 @@ export function App() {
   const now = useNow();
   const { toast, setToast } = useToast();
 
+  const activeResources = useMemo(() => resources.filter((item) => !item.archived), [resources]);
   const visibleResources = useMemo(
     () =>
       resources.filter(
         (resource) =>
+          (!resource.archived ||
+            showArchived ||
+            (view === 'schedule' && bookings.some((item) => item.resourceId === resource.id))) &&
           (filter === 'all' || resource.kind === filter) &&
           `${resource.name} ${resource.location}`
             .toLocaleLowerCase('ru-RU')
             .includes(query.trim().toLocaleLowerCase('ru-RU')),
       ),
-    [resources, filter, query],
+    [resources, bookings, view, showArchived, filter, query],
   );
   const visibleBookings = bookings.filter((booking) =>
     visibleResources.some((resource) => resource.id === booking.resourceId),
@@ -48,7 +54,23 @@ export function App() {
   const isToday = day === dateKey(now);
   const [, to] = dayBounds(day);
 
+  async function toggleArchive(resource: Resource) {
+    try {
+      await api<Resource>(`/resources/${resource.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ archived: !resource.archived }),
+      });
+      refresh();
+      setToast(resource.archived ? 'Ресурс возвращён из архива.' : 'Ресурс перенесён в архив.');
+    } catch (error) {
+      setToast(errorMessage(error));
+    }
+  }
+
   function openBooking(resourceId?: number, start?: number) {
+    if (resourceId !== undefined && !activeResources.some((item) => item.id === resourceId)) {
+      resourceId = undefined;
+    }
     const morning = new Date(`${day}T09:00`).getTime();
     setBookingForm({ resourceId, start: start ?? (isToday || to <= now ? nextSlot() : morning) });
   }
@@ -69,20 +91,20 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar view={view} resourceCount={resources.length} onViewChange={setView} />
+      <Sidebar view={view} resourceCount={activeResources.length} onViewChange={setView} />
       <div className="main-shell">
         <Topbar view={view} />
         <main>
           <PageHeading
             view={view}
-            disabled={loading || (view === 'schedule' && !resources.length)}
+            disabled={loading || (view === 'schedule' && !activeResources.length)}
             onAction={() => (view === 'schedule' ? openBooking() : setResourceForm(true))}
           />
           {view === 'schedule' && (
             <ScheduleStats
               day={day}
               now={now}
-              resources={resources}
+              resources={activeResources}
               bookings={bookings}
               loading={loading}
             />
@@ -92,6 +114,7 @@ export function App() {
             day={day}
             filter={filter}
             query={query}
+            showArchived={showArchived}
             visibleResources={visibleResources}
             visibleBookings={visibleBookings}
             loading={loading}
@@ -100,6 +123,8 @@ export function App() {
             onDayChange={setDay}
             onFilterChange={setFilter}
             onQueryChange={setQuery}
+            onShowArchivedChange={setShowArchived}
+            onToggleArchive={(resource) => void toggleArchive(resource)}
             onRefresh={refresh}
             onCreate={openBooking}
             onSelect={setSelected}
@@ -121,7 +146,7 @@ export function App() {
 
       {bookingForm && (
         <BookingForm
-          resources={resources}
+          resources={activeResources}
           initial={bookingForm}
           onClose={() => setBookingForm(null)}
           onSaved={saved}

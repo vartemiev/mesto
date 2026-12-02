@@ -33,6 +33,15 @@ export function createBookingService(
     return { resourceId, title, organizer, start, end };
   }
 
+  // Runs after field validation: invalid input reports 400 even for archived resources.
+  function assertBookable(resourceId: number) {
+    const resource = resources.findById(resourceId);
+    if (!resource) throw new AppError('notFound', 'Ресурс не найден.');
+    if (resource.archived) {
+      throw new AppError('conflict', 'Ресурс в архиве. Новые бронирования недоступны.');
+    }
+  }
+
   return {
     list(query: { from?: unknown; to?: unknown; resourceId?: unknown }) {
       const { from, to, resourceId } = query;
@@ -57,7 +66,7 @@ export function createBookingService(
     },
     create(input: unknown, now = Date.now()) {
       const { resourceId, title, organizer, start, end } = parseBooking(object(input), now);
-      if (!resources.findById(resourceId)) throw new AppError('notFound', 'Ресурс не найден.');
+      assertBookable(resourceId);
       try {
         return bookings.create({ resourceId, title, organizer, start, end, createdAt: now });
       } catch (error) {
@@ -85,7 +94,7 @@ export function createBookingService(
           `Количество встреч в серии — от ${MIN_SERIES} до ${MAX_SERIES}.`,
         );
       }
-      if (!resources.findById(base.resourceId)) throw new AppError('notFound', 'Ресурс не найден.');
+      assertBookable(base.resourceId);
       const items = Array.from({ length: count }, (_, i) => ({
         ...base,
         start: base.start + i * WEEK,

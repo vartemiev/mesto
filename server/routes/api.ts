@@ -10,6 +10,7 @@ export function createApiRouter(services: Services) {
   const bookings = createBookingController(services.bookings);
   router.get('/resources', resources.list);
   router.post('/resources', resources.create);
+  router.patch('/resources/:id', resources.archive);
   router.get('/bookings', bookings.list);
   router.post('/bookings', bookings.create);
   router.post('/bookings/series', bookings.series);

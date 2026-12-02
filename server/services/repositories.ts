@@ -1,9 +1,10 @@
-import type { Booking, Resource, ResourceInput } from '../../shared/types.ts';
+import type { ArchiveFilter, Booking, Resource, ResourceInput } from '../../shared/types.ts';
 
 export interface ResourceRepository {
-  list(): Resource[];
+  list(archived: ArchiveFilter): Resource[];
   findById(id: number): Resource | undefined;
   create(input: ResourceInput): Resource;
+  setArchived(id: number, archived: boolean): Resource | undefined;
 }
 
 export interface BookingRepository {

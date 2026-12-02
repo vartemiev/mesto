@@ -11,6 +11,7 @@ export function WorkspacePanel({
   day,
   filter,
   query,
+  showArchived,
   visibleResources,
   visibleBookings,
   loading,
@@ -19,6 +20,8 @@ export function WorkspacePanel({
   onDayChange,
   onFilterChange,
   onQueryChange,
+  onShowArchivedChange,
+  onToggleArchive,
   onRefresh,
   onCreate,
   onSelect,
@@ -27,6 +30,7 @@ export function WorkspacePanel({
   day: string;
   filter: ResourceFilter;
   query: string;
+  showArchived: boolean;
   visibleResources: Resource[];
   visibleBookings: Booking[];
   loading: boolean;
@@ -35,6 +39,8 @@ export function WorkspacePanel({
   onDayChange: (day: string) => void;
   onFilterChange: (filter: ResourceFilter) => void;
   onQueryChange: (query: string) => void;
+  onShowArchivedChange: (value: boolean) => void;
+  onToggleArchive: (resource: Resource) => void;
   onRefresh: () => void;
   onCreate: (resourceId?: number, start?: number) => void;
   onSelect: (booking: Booking) => void;
@@ -64,6 +70,8 @@ export function WorkspacePanel({
       <ResourceFilters
         filter={filter}
         query={query}
+        showArchived={view === 'resources' ? showArchived : undefined}
+        onShowArchivedChange={onShowArchivedChange}
         onFilterChange={onFilterChange}
         onQueryChange={onQueryChange}
       />
@@ -127,7 +135,11 @@ export function WorkspacePanel({
           </div>
         </>
       ) : (
-        <ResourceCatalog resources={visibleResources} onBook={onCreate} />
+        <ResourceCatalog
+          resources={visibleResources}
+          onBook={onCreate}
+          onToggleArchive={onToggleArchive}
+        />
       )}
     </section>
   );

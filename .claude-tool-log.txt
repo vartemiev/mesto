@@ -23,3 +23,4 @@
 [2026-12-01T15:50:50Z] Edit on /Users/vartemev/AI course/mesto/server/controllers/booking-controller.ts
 [2026-12-01T15:50:51Z] Edit on /Users/vartemev/AI course/mesto/server/routes/api.ts
 [2026-12-02T08:44:13Z] Edit on /Users/vartemev/AI course/mesto/client/features/bookings/BookingForm.tsx
+[2026-12-02T11:29:38Z] Write on /Users/vartemev/AI course/mesto/docs/spec-archive-resource-2026-12.md
