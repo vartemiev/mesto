@@ -9,7 +9,8 @@ import { createApp } from '../app.ts';
 import { createServices } from '../container.ts';
 import type { Services } from '../container.ts';
 import type { ErrorCode } from '../errors.ts';
-import { AppError } from '../errors.ts';
+import { AppError, RepositoryConflictError } from '../errors.ts';
+import { createSqliteBookingRepository } from '../repositories/sqlite-booking-repository.ts';
 import { openDatabase } from '../database/connection.ts';
 import type { Booking } from '../../shared/types.ts';
 import { SLOT, WEEK } from '../../shared/types.ts';
@@ -409,6 +410,68 @@ void test('миграция добавляет колонку archived в ста
     const migrated = openDatabase(path);
     assert.equal(createServices(migrated).resources.list().length, 4);
     migrated.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+void test('миграция добавляет колонку note в старую базу, брони сохраняются, повторный запуск безопасен', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mesto-'));
+  const path = join(dir, 'old.sqlite');
+  try {
+    const old = openDatabase(path);
+    const createdAt = Date.now();
+    const firstStart = Math.ceil((createdAt + 86400000) / SLOT) * SLOT;
+    old.exec('ALTER TABLE bookings DROP COLUMN note');
+    old
+      .prepare(
+        'INSERT INTO bookings (resourceId, title, organizer, start, end, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(1, 'Старая встреча', 'Анна', firstStart, firstStart + 3600000, createdAt);
+    old.close();
+    const migrated = openDatabase(path);
+    migrated.close();
+    const again = openDatabase(path);
+    const list = createServices(again).bookings.list({
+      from: String(firstStart),
+      to: String(firstStart + 3600000),
+    });
+    assert.equal(list.length, 1);
+    assert.equal(list[0].title, 'Старая встреча');
+    assert.equal(list[0].note, '');
+    again.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+void test('репозиторий: заметка сохраняется, CHECK пропускает 200 и отвергает 201 символ (свежая и мигрированная БД)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mesto-'));
+  try {
+    const migratedPath = join(dir, 'migrated.sqlite');
+    const old = openDatabase(migratedPath);
+    old.exec('ALTER TABLE bookings DROP COLUMN note');
+    old.close();
+    for (const db of [openDatabase(':memory:'), openDatabase(migratedPath)]) {
+      const repo = createSqliteBookingRepository(db);
+      const base = { resourceId: 1, title: 'Т', organizer: 'О', createdAt: 1 };
+      const slot = (n: number) => ({ start: (n + 1) * 4 * SLOT, end: (n + 1) * 4 * SLOT + SLOT });
+      assert.equal(repo.create({ ...base, ...slot(0), note: 'а'.repeat(200) }).note.length, 200);
+      assert.deepEqual(
+        repo
+          .createMany([
+            { ...base, ...slot(1), note: 'один' },
+            { ...base, ...slot(2), note: 'два' },
+          ])
+          .map((booking) => booking.note),
+        ['один', 'два'],
+      );
+      assert.throws(
+        () => repo.create({ ...base, ...slot(3), note: 'а'.repeat(201) }),
+        (error: unknown) => error instanceof Error && !(error instanceof RepositoryConflictError),
+      );
+      db.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

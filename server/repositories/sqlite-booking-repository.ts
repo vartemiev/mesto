@@ -23,15 +23,15 @@ export function createSqliteBookingRepository(db: DatabaseSync): BookingReposito
       return db.prepare('SELECT * FROM bookings WHERE id = ?').get(id) as unknown as
         Booking | undefined;
     },
-    create({ resourceId, title, organizer, start, end, createdAt }) {
+    create({ resourceId, title, organizer, note, start, end, createdAt }) {
       try {
         const result = db
           .prepare(
             `
-          INSERT INTO bookings (resourceId, title, organizer, start, end, createdAt) VALUES (?, ?, ?, ?, ?, ?)
+          INSERT INTO bookings (resourceId, title, organizer, note, start, end, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)
         `,
           )
-          .run(resourceId, title, organizer, start, end, createdAt);
+          .run(resourceId, title, organizer, note, start, end, createdAt);
         return db
           .prepare('SELECT * FROM bookings WHERE id = ?')
           .get(result.lastInsertRowid) as unknown as Booking;
@@ -44,7 +44,7 @@ export function createSqliteBookingRepository(db: DatabaseSync): BookingReposito
     },
     createMany(inputs) {
       const insert = db.prepare(
-        'INSERT INTO bookings (resourceId, title, organizer, start, end, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO bookings (resourceId, title, organizer, note, start, end, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)',
       );
       const select = db.prepare('SELECT * FROM bookings WHERE id = ?');
       const created: Booking[] = [];
@@ -52,8 +52,8 @@ export function createSqliteBookingRepository(db: DatabaseSync): BookingReposito
       db.exec('BEGIN IMMEDIATE');
       try {
         for (; index < inputs.length; index += 1) {
-          const { resourceId, title, organizer, start, end, createdAt } = inputs[index];
-          const result = insert.run(resourceId, title, organizer, start, end, createdAt);
+          const { resourceId, title, organizer, note, start, end, createdAt } = inputs[index];
+          const result = insert.run(resourceId, title, organizer, note, start, end, createdAt);
           created.push(select.get(result.lastInsertRowid) as unknown as Booking);
         }
         db.exec('COMMIT');

@@ -10,6 +10,14 @@ function migrate(db: DatabaseSync) {
       'ALTER TABLE resources ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1))',
     );
   }
+  const bookingColumns = db.prepare('PRAGMA table_info(bookings)').all() as unknown as {
+    name: string;
+  }[];
+  if (!bookingColumns.some((column) => column.name === 'note')) {
+    db.exec(
+      "ALTER TABLE bookings ADD COLUMN note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200)",
+    );
+  }
 }
 
 export function openDatabase(path: string) {

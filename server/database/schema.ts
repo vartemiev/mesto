@@ -17,6 +17,9 @@ export const schema = `
       resourceId INTEGER NOT NULL REFERENCES resources(id),
       title TEXT NOT NULL,
       organizer TEXT NOT NULL,
+      -- Лимит 200 = NOTE_MAX (shared/types.ts); те же правила в миграции (connection.ts).
+      -- length() считает символы, сервис — единицы UTF-16, поэтому CHECK мягче сервиса.
+      note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200),
       start INTEGER NOT NULL CHECK (start % 900000 = 0),
       end INTEGER NOT NULL CHECK (end % 900000 = 0 AND end > start),
       createdAt INTEGER NOT NULL

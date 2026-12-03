@@ -30,7 +30,8 @@ export function createBookingService(
       throw new AppError('validation', 'Длительность бронирования — от 15 минут до 12 часов.');
     }
     if (start < now) throw new AppError('validation', 'Нельзя забронировать время в прошлом.');
-    return { resourceId, title, organizer, start, end };
+    // Заметка разбирается в задаче B; пока всегда пустая.
+    return { resourceId, title, organizer, note: '', start, end };
   }
 
   // Runs after field validation: invalid input reports 400 even for archived resources.
@@ -65,10 +66,18 @@ export function createBookingService(
       return bookings.list({ from: start, to: end, resourceId: id });
     },
     create(input: unknown, now = Date.now()) {
-      const { resourceId, title, organizer, start, end } = parseBooking(object(input), now);
+      const { resourceId, title, organizer, note, start, end } = parseBooking(object(input), now);
       assertBookable(resourceId);
       try {
-        return bookings.create({ resourceId, title, organizer, start, end, createdAt: now });
+        return bookings.create({
+          resourceId,
+          title,
+          organizer,
+          note,
+          start,
+          end,
+          createdAt: now,
+        });
       } catch (error) {
         if (error instanceof RepositoryConflictError) {
           throw new AppError(
