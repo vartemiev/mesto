@@ -9,19 +9,23 @@
 ## Файлы
 
 ### 1. [shared/types.ts](shared/types.ts)
+
 - `Booking` получает `note: string`.
 - `NOTE_MAX = 200` — общая константа для сервера и клиента.
 - `BookingInput` = `Omit<Booking, 'id' | 'createdAt' | 'note'> & { note?: string }` (клиент может не слать поле). `SeriesInput` строится от него и не меняется.
 - Контракты `Omit<Booking, 'id'>` в [repositories.ts](server/services/repositories.ts) менять не нужно: `note` в них станет обязательным автоматически, `tsc` покажет все места, где его забыли.
 
 ### 2. [server/database/schema.ts](server/database/schema.ts)
+
 - В `CREATE TABLE bookings` добавить `note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200)`.
 - Триггер `prevent_overlap` и индексы не трогаем.
 
 ### 3. [server/database/connection.ts](server/database/connection.ts)
+
 - `migrate()`: сейчас проверяет только `resources`. Добавить `PRAGMA table_info(bookings)` и, если нет колонки `note`, `ALTER TABLE bookings ADD COLUMN note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200)`. Идемпотентно (критерий 23); у старых броней будет `''` (критерий 7).
 
 ### 4. [server/services/validation.ts](server/services/validation.ts)
+
 - Новый хелпер `note(value: unknown): string` (существующий `text()` не подходит: он отвергает не-строки). Порядок:
   1. `undefined` → `''`;
   2. строка — как есть; иначе `JSON.stringify(value)` (`null`→`"null"`, числа/булевы/объекты/массивы по критериям 9–12);
@@ -32,29 +36,36 @@
 - Нормализация до обрезки и проверки длины — иначе критерий 5 и пример `"а\u0000б\r\nв"` дадут неверную длину.
 
 ### 5. [server/services/booking-service.ts](server/services/booking-service.ts)
+
 - `parseBooking`: добавить `const note = noteValue(data.note)` после `organizer`, вернуть в объекте. Через `parseBooking` идут и `create`, и `createSeries`, поэтому заметка в серии и ошибка 400 без создания встреч (критерии 8, 16) получаются сами.
 - `create`: передать `note` в `bookings.create`. `createSeries`: `...base` уже несёт `note`; проверить, что она попадает во все элементы.
 
 ### 6. [server/repositories/sqlite-booking-repository.ts](server/repositories/sqlite-booking-repository.ts)
+
 - Оба `INSERT` (`create` и `createMany`): добавить колонку `note` и ещё один `?`. SQL остаётся статичным, значения через параметры (lint-правило, критерий 18).
 
 ### 7. [client/features/bookings/BookingForm.tsx](client/features/bookings/BookingForm.tsx)
+
 - Состояние `note`; `<textarea>` «Заметка» после «Организатора», `placeholder="Например, нужен проектор и маркеры"`. Без `maxLength`: иначе браузер не даст ввести 201-й символ и «−1» из критерия 25 не появится.
 - Счётчик «осталось N» (`NOTE_MAX - note.trim().length`), при отрицательном значении — класс ошибки на поле и `disabled` у «Забронировать» (критерий 25).
 - В `payload` добавить `note`; серия получает его через `{ ...payload, count }`.
 - Длину считать тем же `trim().length`, что и на сервере.
 
 ### 8. [client/features/bookings/BookingDetails.tsx](client/features/bookings/BookingDetails.tsx)
+
 - Блок заметки в `<dl>` (с иконкой) только при `booking.note` — иначе не рендерится (критерий 27). Выводить как `{booking.note}` в JSX, **без** `dangerouslySetInnerHTML` (критерий 17).
 
 ### 9. [client/app/styles.css](client/app/styles.css)
+
 - Стили счётчика и состояния ошибки поля (рядом с `.form .field-hint`, строка 1121).
 - Для значения заметки: `white-space: pre-wrap` (переносы, критерий 26) и `overflow-wrap: anywhere` (длинное слово, критерий 28; на `.booking-details dd` оно уже есть, `pre-wrap` нужно добавить отдельным классом).
 
 ### 10. [server/tests/booking.test.ts](server/tests/booking.test.ts)
+
 Названия на русском. Сервис + HTTP по критериям: 1–5, 6–7 (старая БД: создать таблицу без колонки, открыть через `openDatabase`), 8, 9–14 (таблица не-строк), 15–16, 18–20, 21 (`Content-Type`), 22 (413), 23 (повторный `openDatabase` ничего не ломает), 24. Клиентские критерии 25–28 автотестами не покрыты (в проекте нет клиентских тестов) — проверяются вручную.
 
 ### 11. Документация
+
 - [CLAUDE.md](CLAUDE.md): в «Booking invariants» одна строка про `note` (≤200, приведение к тексту, только при создании, SQL CHECK + service + форма должны совпадать). [AGENTS.md](AGENTS.md) — если он дублирует CLAUDE.md, синхронизировать.
 
 ## Риски
