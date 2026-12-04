@@ -1,7 +1,7 @@
 import { MAX_DURATION, MAX_SERIES, MIN_SERIES, SLOT, WEEK } from '../../shared/types.ts';
 import { AppError, RepositoryConflictError } from '../errors.ts';
 import type { BookingRepository, ResourceRepository } from './repositories.ts';
-import { object, positiveId, text } from './validation.ts';
+import { note as parseNote, object, positiveId, text } from './validation.ts';
 
 export function createBookingService(
   bookings: BookingRepository,
@@ -12,6 +12,7 @@ export function createBookingService(
     const resourceId = positiveId(data.resourceId);
     const title = text(data.title, 'Название встречи', 80);
     const organizer = text(data.organizer, 'Организатор', 60);
+    const note = parseNote(data.note);
     const { start, end } = data;
     if (
       typeof start !== 'number' ||
@@ -30,8 +31,7 @@ export function createBookingService(
       throw new AppError('validation', 'Длительность бронирования — от 15 минут до 12 часов.');
     }
     if (start < now) throw new AppError('validation', 'Нельзя забронировать время в прошлом.');
-    // Заметка разбирается в задаче B; пока всегда пустая.
-    return { resourceId, title, organizer, note: '', start, end };
+    return { resourceId, title, organizer, note, start, end };
   }
 
   // Runs after field validation: invalid input reports 400 even for archived resources.

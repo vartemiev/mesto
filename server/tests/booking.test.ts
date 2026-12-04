@@ -26,7 +26,9 @@ const input = {
 };
 let db: DatabaseSync;
 let services: Services;
+let slotIndex = 0;
 beforeEach(() => {
+  slotIndex = 0;
   db = openDatabase(':memory:');
   services = createServices(db);
 });
@@ -474,5 +476,179 @@ void test('репозиторий: заметка сохраняется, CHECK 
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const withNote = (note: unknown) => ({ ...input, note });
+// Каждая заметка — в своём слоте, чтобы бронирования внутри одного теста не пересекались.
+const createdNote = (note: unknown) => {
+  const offset = slotIndex++ * 2 * 3600000;
+  return services.bookings.create(
+    { ...withNote(note), start: start + offset, end: start + offset + 3600000 },
+    now,
+  ).note;
+};
+
+void test('заметка: отсутствует, пустая и из пробелов — пустая строка', () => {
+  assert.equal(createdNote(undefined), '');
+  assert.equal(createdNote(''), '');
+  assert.equal(createdNote('   '), '');
+});
+
+void test('заметка: пробелы по краям обрезаются, длина считается после обрезки', () => {
+  assert.equal(createdNote('  текст  '), 'текст');
+  assert.equal(createdNote(` ${'а'.repeat(200)} `).length, 200);
+  assert.equal(createdNote('а'.repeat(200)).length, 200);
+});
+
+void test('заметка: больше 200 символов — 400, ничего не создаётся', () => {
+  const message = 'Заметка: не более 200 символов.';
+  for (const note of ['а'.repeat(201), Array.from({ length: 100 }, (_, i) => i)]) {
+    assert.throws(
+      () => services.bookings.create(withNote(note), now),
+      (error: unknown) =>
+        hasCode('validation')(error) && error instanceof Error && error.message === message,
+    );
+  }
+  assert.equal(bookingCount(), 0);
+});
+
+void test('заметка: не-строки приводятся к тексту', () => {
+  assert.equal(createdNote(12345), '12345');
+  assert.equal(createdNote(null), 'null');
+  assert.equal(createdNote(true), 'true');
+  assert.equal(createdNote({ a: 1 }), '{"a":1}');
+  assert.equal(createdNote([1, 2]), '[1,2]');
+  assert.equal(createdNote('undefined'), 'undefined');
+});
+
+void test('заметка: управляющие символы удаляются, переводы строк нормализуются', () => {
+  assert.equal(createdNote('а\u0000б\r\nв'), 'аб\nв');
+  assert.equal(createdNote('а\rб\nв\tг\u0007'), 'а\nб\nв\tг');
+  // Удаление управляющих символов происходит до проверки длины.
+  assert.equal(createdNote(`${'а'.repeat(200)}\u0000\u0000`).length, 200);
+});
+
+void test('заметка: HTML и SQL сохраняются как обычный текст', () => {
+  const html = '<img src=x onerror=alert(1)>';
+  const sql = "'); DROP TABLE bookings; --";
+  assert.equal(createdNote(html), html);
+  assert.equal(
+    services.bookings.create(
+      { ...withNote(sql), start: start + 7200000, end: start + 10800000 },
+      now,
+    ).note,
+    sql,
+  );
+  assert.equal(bookingCount(), 2);
+});
+
+void test('заметка: серия копирует её во все встречи, ошибка не создаёт ни одной', () => {
+  const series = services.bookings.createSeries({ ...seriesInput, note: ' Планёрка ' }, now);
+  assert.deepEqual(
+    series.map((booking) => booking.note),
+    ['Планёрка', 'Планёрка', 'Планёрка'],
+  );
+  assert.throws(
+    () =>
+      services.bookings.createSeries(
+        {
+          ...seriesInput,
+          start: start + 30 * 86400000,
+          end: start + 30 * 86400000 + 3600000,
+          note: 'а'.repeat(201),
+        },
+        now,
+      ),
+    hasCode('validation'),
+  );
+  assert.equal(bookingCount(), 3);
+});
+
+void test('заметка: отмена удаляет бронь вместе с текстом заметки', () => {
+  const booking = services.bookings.create(withNote('секрет'), now);
+  services.bookings.cancel(booking.id, now);
+  assert.equal(bookingCount(), 0);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM bookings WHERE note = 'секрет'").get()?.count,
+    0,
+  );
+});
+
+void test('HTTP API: заметка в ответах, JSON-тип, ошибка 400 и лимит тела 413', async () => {
+  const server = createApp(services).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const url = `http://127.0.0.1:${address.port}/api`;
+  const from = Math.ceil((Date.now() + 86400000) / SLOT) * SLOT;
+  const post = (path: string, body: string) =>
+    fetch(`${url}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    });
+  const payload = (note?: unknown, offset = 0) =>
+    JSON.stringify({ ...input, start: from + offset, end: from + offset + 3600000, note });
+  try {
+    const created = await post('/bookings', payload('  Нужен проектор  '));
+    assert.equal(created.status, 201);
+    assert.equal(((await created.json()) as Booking).note, 'Нужен проектор');
+    const listed = await fetch(`${url}/bookings?from=${from}&to=${from + 86400000}`);
+    assert.match(listed.headers.get('content-type') ?? '', /^application\/json/);
+    assert.equal(((await listed.json()) as Booking[])[0].note, 'Нужен проектор');
+
+    const withoutNote = await post(
+      '/bookings',
+      JSON.stringify({ ...input, start: from + 7200000, end: from + 10800000 }),
+    );
+    assert.equal(withoutNote.status, 201);
+    assert.equal(((await withoutNote.json()) as Booking).note, '');
+
+    const tooLong = await post(
+      '/bookings',
+      payload(
+        Array.from({ length: 100 }, (_, i) => i),
+        8 * 3600000,
+      ),
+    );
+    assert.equal(tooLong.status, 400);
+    assert.deepEqual(await tooLong.json(), { error: 'Заметка: не более 200 символов.' });
+    const nul = await post('/bookings', payload('а\u0000б', 4 * 3600000));
+    assert.equal(nul.status, 201);
+    assert.equal(((await nul.json()) as Booking).note, 'аб');
+
+    const series = await post(
+      '/bookings/series',
+      JSON.stringify({
+        ...input,
+        start: from + 14 * 86400000,
+        end: from + 14 * 86400000 + 3600000,
+        count: 3,
+        note: 'Планёрка',
+      }),
+    );
+    assert.equal(series.status, 201);
+    assert.deepEqual(
+      ((await series.json()) as Booking[]).map((booking) => booking.note),
+      ['Планёрка', 'Планёрка', 'Планёрка'],
+    );
+    const count = bookingCount();
+    const rejected = await post(
+      '/bookings/series',
+      payload('а'.repeat(201)).replace('}', ',"count":3}'),
+    );
+    assert.equal(rejected.status, 400);
+    assert.equal(bookingCount(), count);
+
+    assert.equal(
+      (await post('/bookings', JSON.stringify({ note: 'а'.repeat(20000) }))).status,
+      413,
+    );
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
   }
 });
