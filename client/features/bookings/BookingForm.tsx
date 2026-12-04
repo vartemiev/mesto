@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { MAX_DURATION, MAX_SERIES, MIN_SERIES, SLOT } from '../../../shared/types.ts';
+import { MAX_DURATION, MAX_SERIES, MIN_SERIES, NOTE_MAX, SLOT } from '../../../shared/types.ts';
 import type { Booking, Resource } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../lib/api.ts';
 import { duration, inputTime, nextSlot, seriesDates, seriesLabel } from '../../lib/date.ts';
@@ -27,6 +27,7 @@ export function BookingForm({
       return '';
     }
   });
+  const [note, setNote] = useState('');
   const [start, setStart] = useState(() => inputTime(initial.start));
   const [end, setEnd] = useState(() => inputTime(initial.start + 3600000));
   const [repeat, setRepeat] = useState(false);
@@ -35,6 +36,7 @@ export function BookingForm({
   const [error, setError] = useState('');
   const startMs = new Date(start).getTime();
   const endMs = new Date(end).getTime();
+  const noteLeft = NOTE_MAX - note.trim().length;
   const resource = resources.find((item) => item.id === resourceId);
   const countValid = Number.isInteger(count) && count >= MIN_SERIES && count <= MAX_SERIES;
   const validInterval = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs;
@@ -64,13 +66,17 @@ export function BookingForm({
       setError('Выберите время с шагом 15 минут.');
       return;
     }
+    if (noteLeft < 0) {
+      setError(`Заметка: не более ${NOTE_MAX} символов.`);
+      return;
+    }
     if (repeat && !countValid) {
       setError(`Количество встреч в серии — от ${MIN_SERIES} до ${MAX_SERIES}.`);
       return;
     }
     setBusy(true);
     try {
-      const payload = { resourceId, title, organizer, start: startMs, end: endMs };
+      const payload = { resourceId, title, organizer, note, start: startMs, end: endMs };
       const saved = repeat
         ? await api<Booking[]>('/bookings/series', {
             method: 'POST',
@@ -139,6 +145,23 @@ export function BookingForm({
               maxLength={60}
               required
             />
+          </label>
+          <label>
+            Заметка
+            <textarea
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="Например, нужен проектор и маркеры"
+              rows={3}
+              aria-invalid={noteLeft < 0}
+              aria-describedby="note-counter"
+            />
+            <span
+              id="note-counter"
+              className={noteLeft < 0 ? 'field-counter field-counter-error' : 'field-counter'}
+            >
+              осталось {noteLeft}
+            </span>
           </label>
           <div className="form-row">
             <label>
@@ -218,7 +241,7 @@ export function BookingForm({
           <button type="button" className="button secondary" disabled={busy} onClick={onClose}>
             Отмена
           </button>
-          <button className="button primary" disabled={busy || !resources.length}>
+          <button className="button primary" disabled={busy || !resources.length || noteLeft < 0}>
             {busy ? 'Бронируем…' : 'Забронировать'}
             <Icon name="arrow" size={16} />
           </button>

@@ -71,6 +71,16 @@ export function BookingDetails({
           </dt>
           <dd>{booking.organizer}</dd>
         </div>
+        {booking.note && (
+          <div>
+            <dt>
+              <Icon name="layers" />
+              Заметка
+            </dt>
+            {/* Только текст: не использовать dangerouslySetInnerHTML — заметка вводится пользователем (XSS). */}
+            <dd className="booking-note">{booking.note}</dd>
+          </div>
+        )}
         {resource && (
           <div>
             <dt>

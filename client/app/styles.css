@@ -1126,6 +1126,21 @@ h3 {
   font-size: 10px;
   margin-top: -8px;
 }
+.form .field-counter {
+  align-self: flex-end;
+  color: #99a58d;
+  font-size: 10px;
+}
+.form .field-counter-error {
+  color: #b5522f;
+}
+.form textarea[aria-invalid='true'] {
+  border-color: #d9967a;
+}
+.booking-details .booking-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .form-note {
   display: flex;
   align-items: center;
