@@ -109,3 +109,36 @@ The client is a single-page app without a router. Each React component has its o
 - Keep service validation, applicable SQL `CHECK` constraints and `client/features/bookings/BookingForm.tsx` validation consistent when changing rules. SQL currently checks resource kind/capacity, slot alignment and positive interval; service validation additionally checks duration, future start and cancellation rules. The form repeats the service's checks in the same order and with the same messages, built from the shared limits; `required` alone is not enough, since it accepts a whitespace-only value the service rejects.
 - `GET /api/bookings` requires `from`/`to` (ms, span ≤ 32 days) and returns bookings that _intersect_ the interval, with an optional `resourceId` filter.
 - `note` (optional, ≤ `NOTE_MAX` = 200 chars, set only at creation, copied to every booking of a series): the service coerces non-strings to text (`null` → `"null"`, objects/arrays → JSON), normalizes line breaks to `\n`, strips control characters except `\n`/`\t`, trims, then checks length. Keep `note()` in `server/services/validation.ts`, the SQL `CHECK (length(note) <= 200)` and the `BookingForm.tsx` counter consistent. The client renders it as plain text only (never `dangerouslySetInnerHTML`).
+
+## Test plan
+
+### Scope and risk
+
+- `server/services/`, `server/repositories/`, `server/database/schema.ts` (HIGH risk: validation, overlap prevention, STRICT tables and the `prevent_overlap` trigger) — integration tests against real SQLite (`':memory:'`) + HTTP tests + human review of changes.
+- `server/routes/`, `server/controllers/`, `server/middleware/error-handler.ts` (HIGH risk: status codes and the `{ "error": "..." }` body) — HTTP tests over `createApp` + human review.
+- `shared/` (`types.ts`, `note.ts`) and `client/lib/date.ts` (MEDIUM risk: shared limits and local-day/DST boundaries) — unit tests under `node:test`.
+- `client/features/bookings/BookingForm.tsx`, `client/app/useWorkspaceData.ts` (MEDIUM risk: they duplicate service rules and drive requests) — DOM tests in Vitest + jsdom.
+- The rest of `client/components/`, `client/features/`, `client/app/` (LOW risk: markup and composition) — types and lint; add a DOM test once a component grows logic of its own.
+- Out of scope: `node_modules/`, `dist/`, `data/` and build configs (`vite.config.ts`, `vitest.config.ts`, `eslint.config.mjs`) — covered by `npm run validate` and `npm run build` passing.
+
+### Types and levels
+
+- Unit and integration (no DOM): `npm run test:node` — `server/tests/*.test.ts` and `client/tests/*.test.ts`.
+- Components and hooks (DOM): `npm run test:dom` — `client/**/*.test.tsx` in Vitest + jsdom.
+- Test-file layout guard: `npm run test:files` — fails on a test file no runner picks up.
+- A single test by name: `node --test --test-name-pattern="HTTP API" server/tests/booking.test.ts`, `npx vitest run -t "серия"`.
+- There are no end-to-end tests in this repository. HTTP tests over `createApp` with a real database stand in for them; do not add a browser run or a command for one.
+
+### Scenario coverage
+
+- For every booking rule: a positive case, a negative case and the boundaries — `SLOT` alignment (a multiple and +1 ms), duration (15 min, 12 h, 12 h + 15 min), start in the past/now/future, `note` of length 0, `NOTE_MAX` and `NOTE_MAX + 1`, and the same boundaries for `TITLE_MAX`/`ORGANIZER_MAX`.
+- For every input crossing the process boundary — HTTP body, query parameters, rows read from SQLite: at least one malformed-input case (wrong JSON shape, missing `from`/`to`, a span over 32 days, an unknown `resourceId`, a body over 16 kB).
+- Overlap is checked both as half-open intervals (`[10:00, 11:00)` and `[11:00, 12:00)` coexist) and concurrently — parallel HTTP requests and independent SQLite connections, so the guarantee stays in the trigger rather than in a read-then-insert check.
+- Name input classes rather than listing every individual case.
+
+### Rules and definition of done
+
+- Tests first. Confirm they fail before writing the implementation.
+- Never edit a test to make the code pass. Change the code.
+- A new non-DOM test is `.test.ts` under `server/tests/` or `client/tests/`; a new DOM test is `.test.tsx` under `client/`. Update `scripts/check-test-files.mjs` together with either runner's globs.
+- Definition of done: `npm run validate` succeeds on a clean checkout (types, lint, formatting and both test runners); for client changes also `npm run build`.
