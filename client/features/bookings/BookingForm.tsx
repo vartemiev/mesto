@@ -1,6 +1,15 @@
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { MAX_DURATION, MAX_SERIES, MIN_SERIES, NOTE_MAX, SLOT } from '../../../shared/types.ts';
+import { normalizeNote } from '../../../shared/note.ts';
+import {
+  MAX_DURATION,
+  MAX_SERIES,
+  MIN_SERIES,
+  NOTE_MAX,
+  ORGANIZER_MAX,
+  SLOT,
+  TITLE_MAX,
+} from '../../../shared/types.ts';
 import type { Booking, Resource } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../lib/api.ts';
 import { duration, inputTime, nextSlot, seriesDates, seriesLabel } from '../../lib/date.ts';
@@ -36,7 +45,8 @@ export function BookingForm({
   const [error, setError] = useState('');
   const startMs = new Date(start).getTime();
   const endMs = new Date(end).getTime();
-  const noteLeft = NOTE_MAX - note.trim().length;
+  // Та же нормализация, что и на сервере: иначе счётчик расходится с проверкой длины в API.
+  const noteLeft = NOTE_MAX - normalizeNote(note).length;
   const resource = resources.find((item) => item.id === resourceId);
   const countValid = Number.isInteger(count) && count >= MIN_SERIES && count <= MAX_SERIES;
   const validInterval = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs;
@@ -49,6 +59,16 @@ export function BookingForm({
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError('');
+    // Порядок проверок совпадает с parseBooking на сервере, иначе формы и API расходятся
+    // в том, какую ошибку увидит пользователь. `required` пропускает строку из пробелов.
+    if (!title.trim()) {
+      setError(`Название встречи: от 1 до ${TITLE_MAX} символов.`);
+      return;
+    }
+    if (!organizer.trim()) {
+      setError(`Организатор: от 1 до ${ORGANIZER_MAX} символов.`);
+      return;
+    }
     if (startMs < Date.now()) {
       setError('Выберите время в будущем.');
       return;
@@ -132,7 +152,7 @@ export function BookingForm({
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="Например, планирование недели"
-              maxLength={80}
+              maxLength={TITLE_MAX}
               required
             />
           </label>
@@ -142,13 +162,15 @@ export function BookingForm({
               value={organizer}
               onChange={(event) => setOrganizer(event.target.value)}
               placeholder="Как вас зовут?"
-              maxLength={60}
+              maxLength={ORGANIZER_MAX}
               required
             />
           </label>
-          <label>
-            Заметка
+          {/* Счётчик вне <label>: внутри он попадал бы в доступное имя поля и менялся при вводе. */}
+          <div className="field">
+            <label htmlFor="booking-note">Заметка</label>
             <textarea
+              id="booking-note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder="Например, нужен проектор и маркеры"
@@ -162,7 +184,7 @@ export function BookingForm({
             >
               осталось {noteLeft}
             </span>
-          </label>
+          </div>
           <div className="form-row">
             <label>
               Начало

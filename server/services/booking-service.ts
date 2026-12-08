@@ -1,4 +1,12 @@
-import { MAX_DURATION, MAX_SERIES, MIN_SERIES, SLOT, WEEK } from '../../shared/types.ts';
+import {
+  MAX_DURATION,
+  MAX_SERIES,
+  MIN_SERIES,
+  ORGANIZER_MAX,
+  SLOT,
+  TITLE_MAX,
+  WEEK,
+} from '../../shared/types.ts';
 import { AppError, RepositoryConflictError } from '../errors.ts';
 import type { BookingRepository, ResourceRepository } from './repositories.ts';
 import { note as parseNote, object, positiveId, text } from './validation.ts';
@@ -10,8 +18,8 @@ export function createBookingService(
   // Shared by single bookings and series, so both report identical validation errors.
   function parseBooking(data: Record<string, unknown>, now: number) {
     const resourceId = positiveId(data.resourceId);
-    const title = text(data.title, 'Название встречи', 80);
-    const organizer = text(data.organizer, 'Организатор', 60);
+    const title = text(data.title, 'Название встречи', TITLE_MAX);
+    const organizer = text(data.organizer, 'Организатор', ORGANIZER_MAX);
     const note = parseNote(data.note);
     const { start, end } = data;
     if (

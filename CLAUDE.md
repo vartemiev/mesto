@@ -18,12 +18,16 @@ npm run lint:fix # ESLint autofixes
 npm run format   # Prettier writes formatting
 npm run format:check # Prettier checks without changing files
 npm run validate # types + lint + formatting + tests
-npm test         # node --test server/tests/*.test.ts
+npm test         # test:files guard, then both runners: test:node, test:dom
+npm run test:files # fails on a *.test.* file no runner picks up
+npm run test:node # node --test over server/tests/*.test.ts and client/tests/*.test.ts
+npm run test:dom  # vitest run — jsdom component/hook tests (client/**/*.test.tsx)
 npm run build    # check + vite build → dist/
 npm start        # serve dist/ (node server/index.ts --production)
 
 # single test by name (regex against the test title)
 node --test --test-name-pattern="HTTP API" server/tests/booking.test.ts
+npx vitest run -t "серия"
 ```
 
 Env: `PORT` (default 3000), `MESTO_DB` (default `data/mesto.sqlite`, relative to repo root or absolute). `data/` and `dist/` are gitignored.
@@ -64,7 +68,18 @@ SQLite implementations are injected in `server/container.ts`; services never imp
 - `server/repositories/` — SQLite adapters: all resource/booking queries and mutations. Storage conflicts become `RepositoryConflictError`; services translate them to user-facing `AppError`s.
 - `server/database/connection.ts` — `openDatabase(path)` initializes SQLite; `schema.ts` contains idempotent STRICT tables, indexes, WAL, FKs and the overlap trigger; `seed.ts` inserts four initial resources when empty. Tests use `':memory:'`.
 - `server/errors.ts` — transport-independent application errors (`validation`, `notFound`, `conflict`) and storage conflict errors. `server/middleware/error-handler.ts` maps application errors to HTTP 400/404/409, malformed or oversized JSON to its parser status (400/413), anything else to a logged 500, always in the `{ "error": "..." }` API format.
-- `server/tests/booking.test.ts` — the single test file: service/database integration and HTTP regression tests, including independent SQLite connections and concurrent HTTP requests.
+- `server/tests/booking.test.ts` — the single server test file: service/database integration and HTTP regression tests, including independent SQLite connections and concurrent HTTP requests.
+
+### Tests
+
+Two runners, split by file extension, so neither picks up the other's files:
+
+- **`node:test`** runs `*.test.ts` in `server/tests/` and `client/tests/`. Use it for anything without a DOM — server integration tests and pure client logic such as `client/tests/date.test.ts`, which pins the timezone through `process.env.TZ` (Node re-reads it) to cover 23- and 25-hour DST days.
+- **Vitest + jsdom** (`vitest.config.ts`) runs `client/**/*.test.tsx` — components and hooks via `@testing-library/react`. `client/tests/setup.ts` unmounts after each test, loads `jest-dom` matchers and polyfills `<dialog>` methods that jsdom still lacks. `client/tests/stub-fetch.ts` replaces global `fetch` and records calls; `unstubGlobals` restores it.
+
+A new DOM test must be `.test.tsx`, and a new non-DOM test `.test.ts` under `server/tests/` or `client/tests/`. `scripts/check-test-files.mjs` enforces that: a test file no runner picks up fails `npm test` instead of passing silently. Update the script's patterns together with either runner's globs.
+
+`BookingForm.test.tsx` guards the client-side rules that duplicate service validation — extend it whenever those rules change.
 
 ### Client
 
@@ -83,13 +98,14 @@ The client is a single-page app without a router. Each React component has its o
 - `client/hooks/` — clock updates (`useNow`) and transient notification state (`useToast`).
 - `client/lib/api.ts` — fetch wrapper and error extraction; surfaces the server's error message.
 - `client/lib/date.ts` — local day bounds, formatting and slot helpers. Local midnight boundaries preserve 23/25-hour DST days.
-- `shared/types.ts` — `Resource`/`Booking`, input types, `SLOT` (15 min) and `MAX_DURATION` (12 h), shared by client and server.
+- `shared/types.ts` — `Resource`/`Booking`, input types, `SLOT` (15 min), `MAX_DURATION` (12 h) and the field limits `TITLE_MAX`/`ORGANIZER_MAX`/`NOTE_MAX`, shared by client and server.
+- `shared/note.ts` — `normalizeNote`: line-ending and control-character cleanup plus `trim`, used by `server/services/validation.ts` before the length check and by `BookingForm` for its remaining-characters counter, so both measure the same string.
 
 ### Booking invariants
 
 - Times are Unix milliseconds everywhere; the client renders in the browser's timezone.
 - Start/end must be multiples of `SLOT`; duration 15 min–12 h; start in the future; finished bookings cannot be cancelled; equipment always has `capacity: 1`.
 - **Overlap prevention lives in the SQLite trigger `prevent_overlap`** in `server/database/schema.ts`. It raises `booking_overlap` inside INSERT; the SQLite adapter translates it to a repository conflict, the booking service produces an application conflict, and HTTP middleware returns 409. Keep this database guarantee: a read-then-insert check cannot protect concurrent requests and separate connections. Intervals are half-open (`[10:00, 11:00)` and `[11:00, 12:00)` may coexist).
-- Keep service validation, applicable SQL `CHECK` constraints and `client/features/bookings/BookingForm.tsx` validation consistent when changing rules. SQL currently checks resource kind/capacity, slot alignment and positive interval; service validation additionally checks duration, future start and cancellation rules.
+- Keep service validation, applicable SQL `CHECK` constraints and `client/features/bookings/BookingForm.tsx` validation consistent when changing rules. SQL currently checks resource kind/capacity, slot alignment and positive interval; service validation additionally checks duration, future start and cancellation rules. The form repeats the service's checks in the same order and with the same messages, built from the shared limits; `required` alone is not enough, since it accepts a whitespace-only value the service rejects.
 - `GET /api/bookings` requires `from`/`to` (ms, span ≤ 32 days) and returns bookings that _intersect_ the interval, with an optional `resourceId` filter.
 - `note` (optional, ≤ `NOTE_MAX` = 200 chars, set only at creation, copied to every booking of a series): the service coerces non-strings to text (`null` → `"null"`, objects/arrays → JSON), normalizes line breaks to `\n`, strips control characters except `\n`/`\t`, trims, then checks length. Keep `note()` in `server/services/validation.ts`, the SQL `CHECK (length(note) <= 200)` and the `BookingForm.tsx` counter consistent. The client renders it as plain text only (never `dangerouslySetInnerHTML`).

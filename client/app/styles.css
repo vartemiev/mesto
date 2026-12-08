@@ -1073,7 +1073,8 @@ h3 {
   flex-direction: column;
   gap: 18px;
 }
-.form label {
+.form label,
+.form .field {
   display: flex;
   flex-direction: column;
   gap: 8px;

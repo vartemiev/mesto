@@ -42,7 +42,7 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['server/**/*.ts', 'vite.config.ts', 'eslint.config.mjs'],
+    files: ['server/**/*.ts', 'vite.config.ts', 'vitest.config.ts', 'eslint.config.mjs'],
     extends: [node.configs['flat/recommended-module']],
     languageOptions: { globals: globals.node },
     settings: {
@@ -58,10 +58,25 @@ export default defineConfig(
     },
   },
   {
-    files: ['server/tests/**/*.ts', 'vite.config.ts', 'eslint.config.mjs', 'server/index.ts'],
+    files: [
+      'server/tests/**/*.ts',
+      'client/tests/**/*.{ts,tsx}',
+      'vite.config.ts',
+      'vitest.config.ts',
+      'eslint.config.mjs',
+      'server/index.ts',
+    ],
     rules: {
       // These files legitimately load development dependencies (including Vite middleware).
       'n/no-unpublished-import': 'off',
+    },
+  },
+  {
+    // Globals stay those of client/**: a node:test file here imports `node:process` explicitly.
+    files: ['client/tests/**/*.{ts,tsx}'],
+    rules: {
+      // Test helpers and fixtures are not components, so Fast Refresh does not apply.
+      'react-refresh/only-export-components': 'off',
     },
   },
   {
