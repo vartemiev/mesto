@@ -1,0 +1,79 @@
+✖ freeSlots: без броней весь день свободен (0.358792ms)
+✖ freeSlots: бронь посреди дня делит день на два окна (0.060875ms)
+✖ freeSlots: брони в любом порядке дают отсортированный результат (0.038375ms)
+✖ freeSlots: входной массив не изменяется (0.057917ms)
+✖ freeSlots: вплотную стоящие брони не оставляют окна между собой (полуинтервалы) (0.03325ms)
+✖ freeSlots: пересекающиеся и вложенные брони сливаются (0.032792ms)
+✖ freeSlots: бронь на весь день не оставляет окон (0.032416ms)
+✖ freeSlots: бронь, начавшаяся вчера, съедает только утро (0.029208ms)
+✖ freeSlots: бронь, заканчивающаяся завтра, съедает только вечер (0.040083ms)
+✖ freeSlots: бронь, охватывающая сутки целиком, не оставляет окон (0.076208ms)
+✖ freeSlots: брони вне суток не влияют на результат (0.04275ms)
+✖ freeSlots: now внутри свободного окна укорачивает его до хвоста (0.032334ms)
+✖ freeSlots: now внутри брони отбрасывает всё до конца брони (0.025625ms)
+✖ freeSlots: now ровно на границе окна и брони (0.025542ms)
+✖ freeSlots: now до начала суток не отрезает ничего, now в начале суток тоже (0.021958ms)
+✖ freeSlots: день целиком в прошлом даёт пустой результат (0.022292ms)
+✖ freeSlots: хвост после now короче minDuration отбрасывается (0.022125ms)
+✖ freeSlots: minDuration по умолчанию равен SLOT — граница окна (0.038917ms)
+✖ freeSlots: свой minDuration отфильтровывает короткие окна (0.043792ms)
+✖ freeSlots: minDuration больше суток даёт пустой результат (0.029166ms)
+✖ freeSlots: окна не пересекаются, отсортированы и лежат внутри bounds (0.034166ms)
+✖ freeSlots: в день перехода на летнее время сутки длятся 23 часа (0.545709ms)
+✖ freeSlots: в день перехода на зимнее время сутки длятся 25 часов (0.469917ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 0
+ℹ fail 23
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 71.7475
+
+✖ failing tests:
+
+test at client/tests/free-slots.test.ts:30:6
+✖ freeSlots: без броней весь день свободен (0.358792ms)
+  Error: freeSlots не реализована
+      at freeSlots (file:///Users/vartemev/AI%20course/mesto/client/lib/free-slots.ts:17:9)
+      at TestContext.<anonymous> (file:///Users/vartemev/AI%20course/mesto/client/tests/free-slots.test.ts:31:20)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.start (node:internal/test_runner/test:1096:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17)
+
+test at client/tests/free-slots.test.ts:34:6
+✖ freeSlots: бронь посреди дня делит день на два окна (0.060875ms)
+  Error: freeSlots не реализована
+      at freeSlots (file:///Users/vartemev/AI%20course/mesto/client/lib/free-slots.ts:17:9)
+      at TestContext.<anonymous> (file:///Users/vartemev/AI%20course/mesto/client/tests/free-slots.test.ts:35:20)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3)
+
+test at client/tests/free-slots.test.ts:41:6
+✖ freeSlots: брони в любом порядке дают отсортированный результат (0.038375ms)
+  Error: freeSlots не реализована
+      at freeSlots (file:///Users/vartemev/AI%20course/mesto/client/lib/free-slots.ts:17:9)
+      at TestContext.<anonymous> (file:///Users/vartemev/AI%20course/mesto/client/tests/free-slots.test.ts:43:20)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:831:7)
+
+test at client/tests/free-slots.test.ts:51:6
+✖ freeSlots: входной массив не изменяется (0.057917ms)
+  Error: freeSlots не реализована
+      at freeSlots (file:///Users/vartemev/AI%20course/mesto/client/lib/free-slots.ts:17:9)
+      at TestContext.<anonymous> (file:///Users/vartemev/AI%20course/mesto/client/tests/free-slots.test.ts:54:3)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:831:7)
