@@ -8,3 +8,5 @@ package-lock.json
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+openspec/
+docs/
