@@ -200,3 +200,34 @@ void test('freeSlots: в день перехода на зимнее время 
     assert.deepEqual(result, [slot(bounds[0] + HOUR, bounds[1] - HOUR)]);
   });
 });
+
+void test('freeSlots: невыровненный now округляется вверх до сетки SLOT', () => {
+  assert.deepEqual(freeSlots([slot(at(10), at(11))], BOUNDS, at(8, 7)), [
+    slot(at(8, 15), at(10)),
+    slot(at(11), TO),
+  ]);
+  // Уже выровненный now не сдвигается.
+  assert.deepEqual(freeSlots([], BOUNDS, at(8, 15)), [slot(at(8, 15), TO)]);
+  // +1 мс после границы сетки — следующий слот.
+  assert.deepEqual(freeSlots([], BOUNDS, at(8) + 1), [slot(at(8, 15), TO)]);
+});
+
+void test('freeSlots: окно, в котором после выравнивания не помещается слот, отбрасывается', () => {
+  // [8:07, 8:25) = 18 минут, но после выравнивания [8:15, 8:25) = 10 минут < SLOT.
+  assert.deepEqual(freeSlots([slot(at(8, 25), at(9))], BOUNDS, at(8, 7)), [slot(at(9), TO)]);
+});
+
+void test('freeSlots: now в последнем неполном слоте суток не оставляет окон', () => {
+  assert.deepEqual(freeSlots([], BOUNDS, TO - SLOT + 1), []);
+});
+
+void test('freeSlots: minDuration 0 или меньше не создаёт пустых окон', () => {
+  assert.deepEqual(freeSlots([], BOUNDS, TO, 0), []);
+  assert.deepEqual(freeSlots([], BOUNDS, TO, -HOUR), []);
+  assert.deepEqual(freeSlots([slot(FROM, TO)], BOUNDS, LONG_AGO, 0), []);
+  // Вплотную стоящие брони не рождают окно нулевой длины между собой.
+  assert.deepEqual(freeSlots([slot(at(10), at(11)), slot(at(11), at(12))], BOUNDS, LONG_AGO, 0), [
+    slot(FROM, at(10)),
+    slot(at(12), TO),
+  ]);
+});
