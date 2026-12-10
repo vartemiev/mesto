@@ -34,6 +34,14 @@ export function note(value: unknown): string {
   return normalized;
 }
 
+// Сообщение задаёт вызывающий: у каждого поля свой текст ошибки.
+export function integerInRange(value: unknown, min: number, max: number, message: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    throw new AppError('validation', message);
+  }
+  return value;
+}
+
 export function positiveId(value: unknown): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
     throw new AppError('validation', 'Некорректный идентификатор ресурса или бронирования.');

@@ -9,7 +9,7 @@ import {
 } from '../../shared/types.ts';
 import { AppError, mapConflict } from '../errors.ts';
 import type { BookingRepository, ResourceRepository } from './repositories.ts';
-import { note as parseNote, object, positiveId, text } from './validation.ts';
+import { integerInRange, note as parseNote, object, positiveId, text } from './validation.ts';
 
 export function createBookingService(
   bookings: BookingRepository,
@@ -93,18 +93,12 @@ export function createBookingService(
     createSeries(input: unknown, now = Date.now()) {
       const data = object(input);
       const base = parseBooking(data, now);
-      const { count } = data;
-      if (
-        typeof count !== 'number' ||
-        !Number.isInteger(count) ||
-        count < MIN_SERIES ||
-        count > MAX_SERIES
-      ) {
-        throw new AppError(
-          'validation',
-          `Количество встреч в серии — от ${MIN_SERIES} до ${MAX_SERIES}.`,
-        );
-      }
+      const count = integerInRange(
+        data.count,
+        MIN_SERIES,
+        MAX_SERIES,
+        `Количество встреч в серии — от ${MIN_SERIES} до ${MAX_SERIES}.`,
+      );
       assertBookable(base.resourceId);
       const items = Array.from({ length: count }, (_, i) => ({
         ...base,
