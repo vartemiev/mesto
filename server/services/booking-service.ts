@@ -7,9 +7,18 @@ import {
   TITLE_MAX,
   WEEK,
 } from '../../shared/types.ts';
-import { AppError, RepositoryConflictError } from '../errors.ts';
+import { AppError, mapConflict } from '../errors.ts';
 import type { BookingRepository, ResourceRepository } from './repositories.ts';
-import { note as parseNote, object, positiveId, text } from './validation.ts';
+import {
+  INVALID_ID_MESSAGE,
+  integerInRange,
+  note as parseNote,
+  object,
+  positiveId,
+  queryInteger,
+  text,
+  timestamp,
+} from './validation.ts';
 
 export function createBookingService(
   bookings: BookingRepository,
@@ -21,17 +30,9 @@ export function createBookingService(
     const title = text(data.title, 'Название встречи', TITLE_MAX);
     const organizer = text(data.organizer, 'Организатор', ORGANIZER_MAX);
     const note = parseNote(data.note);
-    const { start, end } = data;
-    if (
-      typeof start !== 'number' ||
-      typeof end !== 'number' ||
-      !Number.isSafeInteger(start) ||
-      !Number.isSafeInteger(end) ||
-      !Number.isFinite(new Date(start).getTime()) ||
-      !Number.isFinite(new Date(end).getTime())
-    ) {
-      throw new AppError('validation', 'Передайте корректные начало и конец в миллисекундах Unix.');
-    }
+    const timestampMessage = 'Передайте корректные начало и конец в миллисекундах Unix.';
+    const start = timestamp(data.start, timestampMessage);
+    const end = timestamp(data.end, timestampMessage);
     if (start % SLOT !== 0 || end % SLOT !== 0) {
       throw new AppError('validation', 'Выберите время с шагом 15 минут.');
     }
@@ -54,63 +55,42 @@ export function createBookingService(
   return {
     list(query: { from?: unknown; to?: unknown; resourceId?: unknown }) {
       const { from, to, resourceId } = query;
-      const start = typeof from === 'string' && from.trim() ? Number(from) : NaN;
-      const end = typeof to === 'string' && to.trim() ? Number(to) : NaN;
-      if (
-        !Number.isSafeInteger(start) ||
-        !Number.isSafeInteger(end) ||
-        end <= start ||
-        end - start > 32 * 86400000
-      ) {
-        throw new AppError(
-          'validation',
-          'Укажите from и to в миллисекундах Unix: интервал до 32 дней.',
-        );
+      const intervalMessage = 'Укажите from и to в миллисекундах Unix: интервал до 32 дней.';
+      const start = queryInteger(from, intervalMessage);
+      const end = queryInteger(to, intervalMessage);
+      if (end <= start || end - start > 32 * 86400000) {
+        throw new AppError('validation', intervalMessage);
       }
       const id =
-        resourceId === undefined
-          ? null
-          : positiveId(typeof resourceId === 'string' ? Number(resourceId) : NaN);
+        resourceId === undefined ? null : positiveId(queryInteger(resourceId, INVALID_ID_MESSAGE));
       return bookings.list({ from: start, to: end, resourceId: id });
     },
     create(input: unknown, now = Date.now()) {
       const { resourceId, title, organizer, note, start, end } = parseBooking(object(input), now);
       assertBookable(resourceId);
-      try {
-        return bookings.create({
-          resourceId,
-          title,
-          organizer,
-          note,
-          start,
-          end,
-          createdAt: now,
-        });
-      } catch (error) {
-        if (error instanceof RepositoryConflictError) {
-          throw new AppError(
-            'conflict',
-            'Это время уже занято. Выберите другой интервал или ресурс.',
-          );
-        }
-        throw error;
-      }
+      return mapConflict(
+        () =>
+          bookings.create({
+            resourceId,
+            title,
+            organizer,
+            note,
+            start,
+            end,
+            createdAt: now,
+          }),
+        () => 'Это время уже занято. Выберите другой интервал или ресурс.',
+      );
     },
     createSeries(input: unknown, now = Date.now()) {
       const data = object(input);
       const base = parseBooking(data, now);
-      const { count } = data;
-      if (
-        typeof count !== 'number' ||
-        !Number.isInteger(count) ||
-        count < MIN_SERIES ||
-        count > MAX_SERIES
-      ) {
-        throw new AppError(
-          'validation',
-          `Количество встреч в серии — от ${MIN_SERIES} до ${MAX_SERIES}.`,
-        );
-      }
+      const count = integerInRange(
+        data.count,
+        MIN_SERIES,
+        MAX_SERIES,
+        `Количество встреч в серии — от ${MIN_SERIES} до ${MAX_SERIES}.`,
+      );
       assertBookable(base.resourceId);
       const items = Array.from({ length: count }, (_, i) => ({
         ...base,
@@ -118,17 +98,11 @@ export function createBookingService(
         end: base.end + i * WEEK,
         createdAt: now,
       }));
-      try {
-        return bookings.createMany(items);
-      } catch (error) {
-        if (error instanceof RepositoryConflictError) {
-          throw new AppError(
-            'conflict',
-            `Встреча ${(error.index ?? 0) + 1} из ${count} пересекается с существующим бронированием. Серия не создана.`,
-          );
-        }
-        throw error;
-      }
+      return mapConflict(
+        () => bookings.createMany(items),
+        (error) =>
+          `Встреча ${(error.index ?? 0) + 1} из ${count} пересекается с существующим бронированием. Серия не создана.`,
+      );
     },
     cancel(id: unknown, now = Date.now()) {
       const booking = bookings.findById(positiveId(id));

@@ -34,9 +34,39 @@ export function note(value: unknown): string {
   return normalized;
 }
 
-export function positiveId(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
-    throw new AppError('validation', 'Некорректный идентификатор ресурса или бронирования.');
+// Сообщение задаёт вызывающий: у каждого поля свой текст ошибки.
+export function integerInRange(value: unknown, min: number, max: number, message: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    throw new AppError('validation', message);
   }
   return value;
+}
+
+export const INVALID_ID_MESSAGE = 'Некорректный идентификатор ресурса или бронирования.';
+
+export function positiveId(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    throw new AppError('validation', INVALID_ID_MESSAGE);
+  }
+  return value;
+}
+
+// Unix-время в миллисекундах: безопасное целое, которое Date способна представить.
+export function timestamp(value: unknown, message: string): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    !Number.isFinite(new Date(value).getTime())
+  ) {
+    throw new AppError('validation', message);
+  }
+  return value;
+}
+
+// Целое из строки query. Принимает только непустую строку; всё, что Number() превращает
+// в небезопасное или нецелое число (в том числе NaN), отклоняется с переданным сообщением.
+export function queryInteger(value: unknown, message: string): number {
+  const parsed = typeof value === 'string' && value.trim() ? Number(value) : NaN;
+  if (!Number.isSafeInteger(parsed)) throw new AppError('validation', message);
+  return parsed;
 }

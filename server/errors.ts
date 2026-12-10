@@ -19,3 +19,19 @@ export class RepositoryConflictError extends Error {
     this.index = options?.index;
   }
 }
+
+// Единое правило «конфликт репозитория = 409»: переводит только RepositoryConflictError,
+// любые другие ошибки пробрасывает без изменений. Синхронный: репозитории работают на DatabaseSync.
+export function mapConflict<T>(
+  fn: () => T,
+  toMessage: (error: RepositoryConflictError) => string,
+): T {
+  try {
+    return fn();
+  } catch (error) {
+    if (error instanceof RepositoryConflictError) {
+      throw new AppError('conflict', toMessage(error));
+    }
+    throw error;
+  }
+}
