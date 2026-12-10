@@ -110,6 +110,15 @@ The client is a single-page app without a router. Each React component has its o
 - `GET /api/bookings` requires `from`/`to` (ms, span ≤ 32 days) and returns bookings that _intersect_ the interval, with an optional `resourceId` filter.
 - `note` (optional, ≤ `NOTE_MAX` = 200 chars, set only at creation, copied to every booking of a series): the service coerces non-strings to text (`null` → `"null"`, objects/arrays → JSON), normalizes line breaks to `\n`, strips control characters except `\n`/`\t`, trims, then checks length. Keep `note()` in `server/services/validation.ts`, the SQL `CHECK (length(note) <= 200)` and the `BookingForm.tsx` counter consistent. The client renders it as plain text only (never `dangerouslySetInnerHTML`).
 
+## Security Requirements
+
+- **Валидация входных данных.** Считай любой ввод извне (тело HTTP-запроса, query-параметры, строки из SQLite) недоверенным: принимай его как `unknown` и проверяйте тип, формат и границы в `server/services/validation.ts` до использования; никогда не полагайся только на проверки в клиентской форме.
+- **Доступ к базе данных.** Используй только параметризованные запросы (`?`); никогда не подставляй пользовательский ввод в SQL через конкатенацию или интерполяцию строк. Держи инварианты на уровне БД (`CHECK`, `prevent_overlap`) и не заменяй их проверками «прочитал, затем вставил».
+- **Обращение с секретами.** Никогда не прописывай учётные данные, токены и ключи в коде, тестах и коммитах; считывай их из переменных окружения, а файлы `.env` и базу `data/` держи вне git.
+- **Кодирование и экранирование выводимых данных.** Выводи пользовательский текст в клиенте только как обычный текст через React; никогда не используй `dangerouslySetInnerHTML` и не собирай HTML из пользовательских строк.
+- **Обработка ошибок.** Возвращай клиенту только безопасные сообщения в формате `{ "error": "..." }`; никогда не отдавайте стек вызовов, SQL-текст и внутренние пути, а неожиданные ошибки логируй на сервере и отвечай общим 500.
+- **Проверка зависимостей.** Добавляй новую зависимость только после проверки её необходимости, поддержки и известных уязвимостей; фиксируй версии через lockfile и запускай `npm audit` перед добавлением и обновлением пакетов.
+
 ## Test plan
 
 ### Scope and risk
