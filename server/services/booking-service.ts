@@ -7,7 +7,7 @@ import {
   TITLE_MAX,
   WEEK,
 } from '../../shared/types.ts';
-import { AppError, RepositoryConflictError } from '../errors.ts';
+import { AppError, mapConflict } from '../errors.ts';
 import type { BookingRepository, ResourceRepository } from './repositories.ts';
 import { note as parseNote, object, positiveId, text } from './validation.ts';
 
@@ -76,25 +76,19 @@ export function createBookingService(
     create(input: unknown, now = Date.now()) {
       const { resourceId, title, organizer, note, start, end } = parseBooking(object(input), now);
       assertBookable(resourceId);
-      try {
-        return bookings.create({
-          resourceId,
-          title,
-          organizer,
-          note,
-          start,
-          end,
-          createdAt: now,
-        });
-      } catch (error) {
-        if (error instanceof RepositoryConflictError) {
-          throw new AppError(
-            'conflict',
-            'Это время уже занято. Выберите другой интервал или ресурс.',
-          );
-        }
-        throw error;
-      }
+      return mapConflict(
+        () =>
+          bookings.create({
+            resourceId,
+            title,
+            organizer,
+            note,
+            start,
+            end,
+            createdAt: now,
+          }),
+        () => 'Это время уже занято. Выберите другой интервал или ресурс.',
+      );
     },
     createSeries(input: unknown, now = Date.now()) {
       const data = object(input);
@@ -118,17 +112,11 @@ export function createBookingService(
         end: base.end + i * WEEK,
         createdAt: now,
       }));
-      try {
-        return bookings.createMany(items);
-      } catch (error) {
-        if (error instanceof RepositoryConflictError) {
-          throw new AppError(
-            'conflict',
-            `Встреча ${(error.index ?? 0) + 1} из ${count} пересекается с существующим бронированием. Серия не создана.`,
-          );
-        }
-        throw error;
-      }
+      return mapConflict(
+        () => bookings.createMany(items),
+        (error) =>
+          `Встреча ${(error.index ?? 0) + 1} из ${count} пересекается с существующим бронированием. Серия не создана.`,
+      );
     },
     cancel(id: unknown, now = Date.now()) {
       const booking = bookings.findById(positiveId(id));

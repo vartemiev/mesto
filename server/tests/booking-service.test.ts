@@ -44,9 +44,12 @@ const rowCount = () => db.prepare('SELECT COUNT(*) AS count FROM bookings').get(
 
 // Сервис с подменённым репозиторием броней и «живым» ресурсом — для проверки перевода ошибок.
 const withBookingRepo = (repo: Partial<BookingRepository>) =>
-  createBookingService(repo as BookingRepository, {
-    findById: () => ({ id: 1, archived: false }),
-  } as unknown as Pick<ResourceRepository, 'findById'>);
+  createBookingService(
+    repo as BookingRepository,
+    {
+      findById: () => ({ id: 1, archived: false }),
+    } as unknown as Pick<ResourceRepository, 'findById'>,
+  );
 
 const TIMESTAMP_MESSAGE = 'Передайте корректные начало и конец в миллисекундах Unix.';
 const LIST_MESSAGE = 'Укажите from и to в миллисекундах Unix: интервал до 32 дней.';
@@ -369,8 +372,7 @@ void test('list: фильтр resourceId и пересечение интерв�
   assert.equal(services.bookings.list({ ...query, resourceId: '999' }).length, 0);
   // Бронь, начавшаяся раньше from, но пересекающая интервал, попадает в выдачу.
   assert.equal(
-    services.bookings.list({ from: String(start + HOUR / 2), to: String(start + 2 * HOUR) })
-      .length,
+    services.bookings.list({ from: String(start + HOUR / 2), to: String(start + 2 * HOUR) }).length,
     2,
   );
   // Граница полуоткрытая: бронь [start, end) не пересекает [end, …).
