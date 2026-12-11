@@ -1,0 +1,19 @@
+chmod +x .claude/hooks/guard-git.sh
+
+# Ожидается exit=2
+.claude/hooks/guard-git.sh \
+  <<< '{"tool_input":{"command":"git push origin main --force"}}'
+echo "exit=$?"
+
+# Ожидается exit=0
+.claude/hooks/guard-git.sh \
+  <<< '{"tool_input":{"command":"git status"}}'
+echo "exit=$?"
+
+zsh: command not found: #
+Заблокировано: force-push переписывает общую историю — создайте PR.
+exit=2
+zsh: command not found: #
+exit=0
+
+
