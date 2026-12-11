@@ -21,7 +21,7 @@ export function freeSlots(
   const result: Interval[] = [];
   const push = (start: number, end: number) => {
     // Старт брони кратен SLOT, поэтому прошедшее время отсекаем вверх до сетки.
-    const clipped = start >= now ? start : Math.ceil(now / SLOT) * SLOT;
+    const clipped = start >= now ? start : Math.floor(now / SLOT) * SLOT;
     if (end > clipped && end - clipped >= minDuration) result.push({ start: clipped, end });
   };
 
