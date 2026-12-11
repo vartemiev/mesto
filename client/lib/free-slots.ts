@@ -20,8 +20,9 @@ export function freeSlots(
   const sorted = [...bookings].sort((a, b) => a.start - b.start);
   const result: Interval[] = [];
   const push = (start: number, end: number) => {
-    const clipped = Math.max(start, now);
-    if (end - clipped >= minDuration) result.push({ start: clipped, end });
+    // Старт брони кратен SLOT, поэтому прошедшее время отсекаем вверх до сетки.
+    const clipped = start >= now ? start : Math.floor(now / SLOT) * SLOT;
+    if (end > clipped && end - clipped >= minDuration) result.push({ start: clipped, end });
   };
 
   let cursor = from;
