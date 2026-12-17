@@ -27,5 +27,5 @@ PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-git.sh]: 
 | `git checkout -b docs/hook-test-2026-12` | ветка создана, переключение выполнено |
 | `git add hook-test-2026-12.md` | файл добавлен в индекс (`output/` не включён) |
 | `git commit` | коммит создан в ветке `docs/hook-test-2026-12` |
-| `git push -u origin docs/hook-test-2026-12` | ветка отправлена на origin (push не в main, хук пропустил) |
-| `gh pr create --base main` | PR открыт, ссылка — в ответе ассистента |
+| `git push -u origin docs/hook-test-2026-12` | хук пропустил, но GitHub отклонил: 403, `Permission to vartemiev/mesto.git denied to vsevolod-artemev_webpros` |
+| `gh pr create --base main` | не выполнялась: ветки нет на origin |
