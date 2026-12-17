@@ -70,6 +70,11 @@ export function createSqliteBookingRepository(db: DatabaseSync): BookingReposito
         throw error;
       }
     },
+    updateNote(id, note) {
+      // Один запрос: обновлённая строка возвращается атомарно, без отдельного SELECT.
+      const row = db.prepare('UPDATE bookings SET note = ? WHERE id = ? RETURNING *').get(note, id);
+      return row as Booking | undefined;
+    },
     delete(id) {
       db.prepare('DELETE FROM bookings WHERE id = ?').run(id);
     },

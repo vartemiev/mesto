@@ -13,5 +13,7 @@ export interface BookingRepository {
   create(input: Omit<Booking, 'id'>): Booking;
   // Atomic: creates every booking or none. Overlap throws RepositoryConflictError with `index`.
   createMany(inputs: Omit<Booking, 'id'>[]): Booking[];
+  // Returns the updated booking, or undefined when no row has this id.
+  updateNote(id: number, note: string): Booking | undefined;
   delete(id: number): void;
 }

@@ -13,6 +13,7 @@ import {
   INVALID_ID_MESSAGE,
   integerInRange,
   note as parseNote,
+  noteUpdate,
   object,
   positiveId,
   queryInteger,
@@ -110,6 +111,21 @@ export function createBookingService(
       if (booking.end <= now)
         throw new AppError('validation', 'Завершённую встречу нельзя отменить.');
       bookings.delete(booking.id);
+    },
+    // Меняет только заметку одной брони (без остальных встреч серии). Тело проверяется до поиска
+    // брони, как поля при создании проверяются до ресурса.
+    updateNote(id: unknown, input: unknown, now = Date.now()) {
+      const bookingId = positiveId(id);
+      const note = noteUpdate(input);
+      const booking = bookings.findById(bookingId);
+      if (!booking) throw new AppError('notFound', 'Бронирование не найдено.');
+      if (booking.end <= now) {
+        throw new AppError('validation', 'Завершённую встречу нельзя изменить.');
+      }
+      // undefined — бронь удалили между чтением и записью.
+      const updated = bookings.updateNote(booking.id, note);
+      if (!updated) throw new AppError('notFound', 'Бронирование не найдено.');
+      return updated;
     },
   };
 }

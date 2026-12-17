@@ -34,6 +34,21 @@ export function note(value: unknown): string {
   return normalized;
 }
 
+// Тело PATCH /api/bookings/:id: ровно одно поле note. Лишние поля отклоняются, а не игнорируются,
+// чтобы клиент не решил, что изменил название или время. В отличие от создания, заметка должна быть
+// строкой: `{ "note": null }` отклоняется, а не сохраняет "null"; очистка — через `{ "note": "" }`.
+export function noteUpdate(input: unknown): string {
+  const data = object(input);
+  const keys = Object.keys(data);
+  if (keys.length !== 1 || keys[0] !== 'note') {
+    throw new AppError('validation', 'Можно изменить только заметку: передайте поле note.');
+  }
+  if (typeof data.note !== 'string') {
+    throw new AppError('validation', 'Заметка должна быть строкой.');
+  }
+  return note(data.note);
+}
+
 // Сообщение задаёт вызывающий: у каждого поля свой текст ошибки.
 export function integerInRange(value: unknown, min: number, max: number, message: string): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
