@@ -10,3 +10,7 @@ package-lock.json
 *.sqlite-wal
 openspec/
 docs/
+.claude/
+.github/
+.agents/
+
