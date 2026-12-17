@@ -231,3 +231,13 @@ void test('freeSlots: minDuration 0 или меньше не создаёт пу
     slot(at(12), TO),
   ]);
 });
+
+void test('freeSlots: начало окна выравнивается вверх до сетки SLOT и без участия now', () => {
+  // Бронь закончилась не на сетке: окно после неё начинается со следующего слота.
+  assert.deepEqual(freeSlots([slot(at(10), at(11, 7))], BOUNDS, LONG_AGO), [
+    slot(FROM, at(10)),
+    slot(at(11, 15), TO),
+  ]);
+  // Невыровненное начало bounds: +1 мс — уже следующий слот.
+  assert.deepEqual(freeSlots([], [FROM + 1, TO], LONG_AGO), [slot(FROM + SLOT, TO)]);
+});
