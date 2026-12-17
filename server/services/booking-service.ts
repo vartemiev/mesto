@@ -13,6 +13,7 @@ import {
   INVALID_ID_MESSAGE,
   integerInRange,
   note as parseNote,
+  noteUpdate,
   object,
   positiveId,
   queryInteger,
@@ -103,6 +104,17 @@ export function createBookingService(
         (error) =>
           `Встреча ${(error.index ?? 0) + 1} из ${count} пересекается с существующим бронированием. Серия не создана.`,
       );
+    },
+    updateNote(id: unknown, input: unknown, now = Date.now()) {
+      const bookingId = positiveId(id);
+      const note = noteUpdate(input);
+      // Условная запись атомарна; чтение после неудачи только выбирает текст ошибки.
+      const updated = bookings.updateNote(bookingId, note, now);
+      if (updated) return updated;
+      if (!bookings.findById(bookingId)) {
+        throw new AppError('notFound', 'Бронирование не найдено.');
+      }
+      throw new AppError('validation', 'Заметку завершённой встречи изменить нельзя.');
     },
     cancel(id: unknown, now = Date.now()) {
       const booking = bookings.findById(positiveId(id));

@@ -14,6 +14,7 @@ export function createApiRouter(services: Services) {
   router.get('/bookings', bookings.list);
   router.post('/bookings', bookings.create);
   router.post('/bookings/series', bookings.series);
+  router.patch('/bookings/:id', bookings.updateNote);
   router.delete('/bookings/:id', bookings.cancel);
   router.use((_req, _res, next) => next(new AppError('notFound', 'API-маршрут не найден.')));
   return router;

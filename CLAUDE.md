@@ -62,13 +62,13 @@ SQLite implementations are injected in `server/container.ts`; services never imp
 - `server/app.ts` — `createApp(services)` configures Express, JSON parsing (16 kB body limit), API routes and error middleware. It does not open a database or contain business logic.
 - `server/container.ts` — `createServices(db)` wires SQLite repositories to resource/booking services. Tests use the same composition as production (`openDatabase` + `createServices`). Service factories also accept any repository implementation, though no test does this yet.
 - `server/routes/api.ts` — declares API endpoints and the unknown API route fallback.
-- `server/controllers/` — resource and booking HTTP adapters: read request parameters/body, call a service and set the response status/body. No SQL or business rules here.
-- `server/services/` — resource/booking validation and use cases. `createBookingService` provides `list`, `create`, `cancel`; `createResourceService` provides `list`, `create`. Mutation bodies are `unknown`; booking `create`/`cancel` accept an optional `now` for deterministic tests. Common input helpers live in `validation.ts`.
+- `server/controllers/` — resource and booking HTTP adapters (`path-id.ts` parses `/:id`): read request parameters/body, call a service and set the response status/body. No SQL or business rules here.
+- `server/services/` — resource/booking validation and use cases. `createBookingService` provides `list`, `create`, `createSeries`, `updateNote`, `cancel`; `createResourceService` provides `list`, `create`. Mutation bodies are `unknown`; booking `create`/`updateNote`/`cancel` accept an optional `now` for deterministic tests. Common input helpers live in `validation.ts`.
 - `server/services/repositories.ts` — narrow `ResourceRepository`/`BookingRepository` interfaces consumed by services. Implement these contracts to add another storage adapter.
 - `server/repositories/` — SQLite adapters: all resource/booking queries and mutations. Storage conflicts become `RepositoryConflictError`; services translate them to user-facing `AppError`s.
 - `server/database/connection.ts` — `openDatabase(path)` initializes SQLite; `schema.ts` contains idempotent STRICT tables, indexes, WAL, FKs and the overlap trigger; `seed.ts` inserts four initial resources when empty. Tests use `':memory:'`.
 - `server/errors.ts` — transport-independent application errors (`validation`, `notFound`, `conflict`) and storage conflict errors. `server/middleware/error-handler.ts` maps application errors to HTTP 400/404/409, malformed or oversized JSON to its parser status (400/413), anything else to a logged 500, always in the `{ "error": "..." }` API format.
-- `server/tests/booking.test.ts` — the single server test file: service/database integration and HTTP regression tests, including independent SQLite connections and concurrent HTTP requests.
+- `server/tests/booking-service.test.ts` — characterization tests of the booking service against SQLite; `server/tests/booking-note.test.ts` — note editing (service + HTTP `PATCH /api/bookings/:id`).
 
 ### Tests
 
@@ -104,11 +104,11 @@ The client is a single-page app without a router. Each React component has its o
 ### Booking invariants
 
 - Times are Unix milliseconds everywhere; the client renders in the browser's timezone.
-- Start/end must be multiples of `SLOT`; duration 15 min–12 h; start in the future; finished bookings cannot be cancelled; equipment always has `capacity: 1`.
+- Start/end must be multiples of `SLOT`; duration 15 min–12 h; start in the future; finished bookings cannot be cancelled or have their note edited (the latter is a conditional `UPDATE ... AND end > ?`, not a read-then-write); equipment always has `capacity: 1`.
 - **Overlap prevention lives in the SQLite trigger `prevent_overlap`** in `server/database/schema.ts`. It raises `booking_overlap` inside INSERT; the SQLite adapter translates it to a repository conflict, the booking service produces an application conflict, and HTTP middleware returns 409. Keep this database guarantee: a read-then-insert check cannot protect concurrent requests and separate connections. Intervals are half-open (`[10:00, 11:00)` and `[11:00, 12:00)` may coexist).
 - Keep service validation, applicable SQL `CHECK` constraints and `client/features/bookings/BookingForm.tsx` validation consistent when changing rules. SQL currently checks resource kind/capacity, slot alignment and positive interval; service validation additionally checks duration, future start and cancellation rules. The form repeats the service's checks in the same order and with the same messages, built from the shared limits; `required` alone is not enough, since it accepts a whitespace-only value the service rejects.
 - `GET /api/bookings` requires `from`/`to` (ms, span ≤ 32 days) and returns bookings that _intersect_ the interval, with an optional `resourceId` filter.
-- `note` (optional, ≤ `NOTE_MAX` = 200 chars, set only at creation, copied to every booking of a series): the service coerces non-strings to text (`null` → `"null"`, objects/arrays → JSON), normalizes line breaks to `\n`, strips control characters except `\n`/`\t`, trims, then checks length. Keep `note()` in `server/services/validation.ts`, the SQL `CHECK (length(note) <= 200)` and the `BookingForm.tsx` counter consistent. The client renders it as plain text only (never `dangerouslySetInnerHTML`).
+- `note` (optional, ≤ `NOTE_MAX` = 200 chars, set at creation and copied to every booking of a series; `PATCH /api/bookings/:id` with exactly `{ "note": ... }` changes it for one booking that has not finished yet — other fields, a missing or non-string `note` are a 400, `""` clears it): at creation the service coerces non-strings to text (`null` → `"null"`, objects/arrays → JSON), normalizes line breaks to `\n`, strips control characters except `\n`/`\t`, trims, then checks length. Keep `note()`/`noteUpdate()` in `server/services/validation.ts`, the SQL `CHECK (length(note) <= 200)` and the `BookingForm.tsx` counter consistent. The client renders it as plain text only (never `dangerouslySetInnerHTML`).
 
 ## Security Requirements
 

@@ -70,6 +70,13 @@ export function createSqliteBookingRepository(db: DatabaseSync): BookingReposito
         throw error;
       }
     },
+    updateNote(id, note, now) {
+      // The condition lives in the UPDATE itself, so no other connection can slip in between a
+      // check and the write.
+      return db
+        .prepare('UPDATE bookings SET note = ? WHERE id = ? AND end > ? RETURNING *')
+        .get(note, id, now) as unknown as Booking | undefined;
+    },
     delete(id) {
       db.prepare('DELETE FROM bookings WHERE id = ?').run(id);
     },

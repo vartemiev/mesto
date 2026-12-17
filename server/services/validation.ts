@@ -34,6 +34,22 @@ export function note(value: unknown): string {
   return normalized;
 }
 
+// Тело PATCH /api/bookings/:id: ровно одно строковое поле note. Остальные поля брони неизменяемы,
+// а отсутствие note не трактуется как «очистить» — для этого передают пустую строку.
+export function noteUpdate(input: unknown): string {
+  const data = object(input);
+  const keys = Object.keys(data);
+  if (keys.length !== 1 || keys[0] !== 'note') {
+    throw new AppError('validation', 'Передайте заметку в поле note. Другие поля изменить нельзя.');
+  }
+  // В отличие от создания, не-строки не приводятся к тексту: при правке `null` чаще всего значит
+  // «очистить», и молча сохранённое слово "null" было бы хуже явной ошибки.
+  if (typeof data.note !== 'string') {
+    throw new AppError('validation', 'Заметка должна быть строкой.');
+  }
+  return note(data.note);
+}
+
 // Сообщение задаёт вызывающий: у каждого поля свой текст ошибки.
 export function integerInRange(value: unknown, min: number, max: number, message: string): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
